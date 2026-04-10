@@ -15,6 +15,7 @@ import Register from './pages/auth/Register'
 // HR Pages
 import HRDashboard from './pages/hr/Dashboard'
 import Employees from './pages/hr/Employees'
+import HRPerformance from './pages/hr/Performance'
 
 // Manager Pages
 import ManagerDashboard from './pages/manager/Dashboard'
@@ -173,6 +174,7 @@ function App() {
                 <Routes>
                   <Route path="dashboard" element={<HRDashboard />} />
                   <Route path="employees" element={<Employees />} />
+                  <Route path="performance" element={<HRPerformance />} />
                   <Route path="skill-analysis" element={<SkillAnalysis />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leaves" element={<Leaves />} />

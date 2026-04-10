@@ -248,6 +248,17 @@ Thumbs.db
 *.swo
 *~
 
+# Markdown files (except README)
+*.md
+!README.md
+
+# Documentation and reference files (not needed for execution)
+DASHBOARD_QUICKSTART.sh
+DASHBOARD_FILE_INVENTORY.md
+DASHBOARD_ARCHITECTURE_VISUAL.md
+DASHBOARD_FINAL_DELIVERY.md
+PHASE_4_TODO.md
+
 # Django specific
 media/
 staticfiles/

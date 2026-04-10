@@ -17,6 +17,8 @@ const performanceAPI = {
   // Feedback
   listFeedback: () => api.get('/performance/feedback/'),
   createFeedback: (data) => api.post('/performance/feedback/', data),
+  // NLP search (employees)
+  nlpSearch: (query) => api.post('/employees/nlp_search/', { query }),
 }
 
 export default performanceAPI
