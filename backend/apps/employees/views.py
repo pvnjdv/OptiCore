@@ -14,6 +14,9 @@ from .serializers import (
     EmployeeDocumentSerializer,
     EmployeeDocumentCreateSerializer
 )
+from .nlp_search import parse_nl_query, build_search_filters
+from django.db.models import Q
+from datetime import date
 from core.permissions import IsHROrAdmin, IsManagerOrAbove, IsOwnerOrHR
 
 
@@ -131,6 +134,103 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         
         serializer = self.get_serializer(subordinates, many=True)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['post'], permission_classes=[IsManagerOrAbove])
+    def nlp_search(self, request):
+        """Natural language search endpoint for employees.
+
+        Expects JSON: { "query": "Python developers with ML experience" }
+        """
+        query_text = request.data.get('query') or request.query_params.get('q')
+        if not query_text:
+            return Response({'error': 'query is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        parsed = parse_nl_query(query_text)
+        filters = build_search_filters(parsed)
+
+        qs = Employee.objects.select_related('user', 'department').prefetch_related('projects').filter(status='ACTIVE')
+
+        # Role filter
+        if filters.get('role_keyword'):
+            rk = filters['role_keyword']
+            qs = qs.filter(position__icontains=rk)
+
+        # Experience filter (years of service)
+        min_exp = filters.get('min_experience')
+        results = []
+        today = date.today()
+
+        # Skills and project matching: simple text search across position and project name/description
+        skill_keywords = [s.lower() for s in filters.get('skills', [])]
+        project_keywords = [p.lower() for p in filters.get('projects', [])]
+
+        if skill_keywords:
+            skill_q = Q()
+            for sk in skill_keywords:
+                skill_q |= Q(position__icontains=sk) | Q(user__first_name__icontains=sk) | Q(user__last_name__icontains=sk) | Q(projects__name__icontains=sk) | Q(projects__description__icontains=sk)
+            qs = qs.filter(skill_q)
+
+        if project_keywords:
+            proj_q = Q()
+            for pk in project_keywords:
+                proj_q |= Q(projects__name__icontains=pk) | Q(projects__description__icontains=pk)
+            qs = qs.filter(proj_q)
+
+        qs = qs.distinct()
+
+        # Compute score for ranking
+        for emp in qs:
+            years = 0
+            if emp.hire_date:
+                years = today.year - emp.hire_date.year
+                if (today.month, today.day) < (emp.hire_date.month, emp.hire_date.day):
+                    years -= 1
+
+            # experience match score
+            exp_score = 0
+            if min_exp:
+                if years >= min_exp:
+                    exp_score = min(10, (years - min_exp) + 5)
+
+            # skill/project matches
+            matched_skills = []
+            matched_projects = []
+            emp_pos = (emp.position or '').lower()
+            for sk in skill_keywords:
+                if sk in emp_pos:
+                    matched_skills.append(sk)
+            for proj in emp.projects.all():
+                pname = (proj.name or '').lower()
+                pdesc = (proj.description or '').lower()
+                for sk in skill_keywords:
+                    if sk in pname or sk in pdesc:
+                        if sk not in matched_skills:
+                            matched_skills.append(sk)
+                for pk in project_keywords:
+                    if pk in pname or pk in pdesc:
+                        matched_projects.append(proj.name)
+
+            skill_score = len(matched_skills) * 10
+            project_score = len(set(matched_projects)) * 5
+
+            total_score = skill_score + project_score + exp_score
+
+            results.append({
+                'id': emp.id,
+                'employee_id': emp.employee_id,
+                'name': emp.user.get_full_name(),
+                'position': emp.position,
+                'department': emp.department.name if emp.department else None,
+                'years_of_service': years,
+                'matched_skills': matched_skills,
+                'matched_projects': list(set(matched_projects)),
+                'score': total_score,
+            })
+
+        # sort by score desc
+        results = sorted(results, key=lambda r: r['score'], reverse=True)
+
+        return Response({'parsed': parsed, 'results': results})
 
 
 class EmployeeDocumentViewSet(viewsets.ModelViewSet):
