@@ -7,7 +7,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from django.conf import settings
 from django.utils.crypto import constant_time_compare
-from uuid import uuid4
 from .models import User
 from .token_auth import credential_fingerprint
 from .serializers import (
@@ -36,7 +35,7 @@ class AuthViewSet(viewsets.GenericViewSet):
 
         user, created = User.objects.get_or_create(
             email=settings.ADMIN_EMAIL,
-            defaults={'username': f'admin_{uuid4().hex}', 'first_name': 'Admin',
+            defaults={'first_name': 'Admin',
                       'role': 'ADMIN_HR', 'is_approved': True, 'approval_status': 'APPROVED'},
         )
         if not created and (user.role != 'ADMIN_HR' or not user.can_login):

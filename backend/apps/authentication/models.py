@@ -1,10 +1,29 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 
 
 class WebsiteSettings(models.Model):
     name = models.CharField(max_length=80, default='HRMS')
     logo = models.ImageField(upload_to='branding/', blank=True, null=True)
+
+
+class EmailUserManager(BaseUserManager):
+    use_in_migrations = True
+
+    def create_user(self, email, password=None, **extra_fields):
+        if not email:
+            raise ValueError('An email address is required.')
+        user = self.model(email=self.normalize_email(email).strip(), **extra_fields)
+        user.set_password(password)
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_superuser', True)
+        if extra_fields.get('is_staff') is not True or extra_fields.get('is_superuser') is not True:
+            raise ValueError('Superuser must have is_staff and is_superuser set to True.')
+        return self.create_user(email, password, **extra_fields)
 
 
 class User(AbstractUser):
@@ -22,7 +41,9 @@ class User(AbstractUser):
         ('REJECTED', 'Rejected'),
     ]
     
+    username = None
     email = models.EmailField(unique=True)
+    objects = EmailUserManager()
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='EMPLOYEE')
     phone = models.CharField(max_length=15, blank=True, null=True)
     is_verified = models.BooleanField(default=False)
@@ -35,7 +56,7 @@ class User(AbstractUser):
     updated_at = models.DateTimeField(auto_now=True)
     
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
+    REQUIRED_FIELDS = ['first_name', 'last_name']
     
     def __str__(self):
         return f"{self.get_full_name()} ({self.email})"

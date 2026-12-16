@@ -23,7 +23,7 @@ class AdminLoginTests(TestCase):
         self.assertEqual(self.client.post('/api/v1/auth/token/refresh/', {'refresh': response.data['refresh']}).status_code, 200)
 
     def test_other_logins_registration_and_old_tokens_are_rejected(self):
-        user = User.objects.create_user(username='employee', email='employee@example.com', password='password')
+        user = User.objects.create_user(email='employee@example.com', password='password')
         self.assertEqual(self.client.post('/api/v1/auth/login/', {'email': user.email, 'password': 'password'}).status_code, 401)
         self.assertEqual(self.client.post('/api/v1/auth/register/', {}).status_code, 403)
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + str(RefreshToken.for_user(user).access_token))
@@ -36,7 +36,7 @@ class AdminLoginTests(TestCase):
     def test_branding_is_admin_only_and_persists_with_logo(self):
         url = '/api/v1/website-settings/'
         self.assertEqual(self.client.get(url).status_code, 401)
-        user = User.objects.create_user(username='employee', email='employee@example.com', password='password')
+        user = User.objects.create_user(email='employee@example.com', password='password')
         self.client.force_authenticate(user)
         self.assertEqual(self.client.patch(url, {'name': 'Forbidden'}).status_code, 403)
         self.client.force_authenticate(None)

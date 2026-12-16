@@ -15,4 +15,4 @@ class ChatMessage(models.Model):
         ordering = ['-timestamp']
 
     def __str__(self):
-        return f"{self.user.username}: {self.message[:50]}..."
+        return f"{self.user.email}: {self.message[:50]}..."

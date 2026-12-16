@@ -205,7 +205,7 @@ class AIService:
                 base_queryset = Employee.objects.filter(
                     models.Q(user__first_name__icontains=name) |
                     models.Q(user__last_name__icontains=name) |
-                    models.Q(user__username__icontains=name)
+                    models.Q(user__email__icontains=name)
                 ).select_related('user', 'department')
 
                 if 'view_all_employees' in permissions:

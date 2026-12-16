@@ -2,6 +2,7 @@ from rest_framework import serializers
 from .models import Employee, Department, EmployeeDocument
 from apps.authentication.serializers import UserSerializer
 from apps.authentication.models import User
+from django.db import transaction
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
@@ -70,23 +71,17 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
     
     def validate_user_data(self, value):
         """Validate user data fields"""
-        required_fields = ['first_name', 'last_name', 'email', 'username', 'password']
+        required_fields = ['first_name', 'last_name', 'email', 'password']
         errors = {}
         
         for field in required_fields:
             if not value.get(field):
                 errors[field] = f'{field.replace("_", " ").title()} is required'
         
-        # Check if username exists
-        if value.get('username'):
-            from apps.authentication.models import User
-            if User.objects.filter(username=value['username']).exists():
-                errors['username'] = 'A user with that username already exists.'
-        
         # Check if email exists
         if value.get('email'):
             from apps.authentication.models import User
-            if User.objects.filter(email=value['email']).exists():
+            if User.objects.filter(email__iexact=value['email'].strip()).exists():
                 errors['email'] = 'A user with that email already exists.'
         
         # Validate email format
@@ -104,14 +99,14 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
         
         return value
     
+    @transaction.atomic
     def create(self, validated_data):
         from apps.authentication.models import User
         user_data = validated_data.pop('user_data')
         
         # Create user with proper password hashing
         user = User.objects.create_user(
-            username=user_data['username'],
-            email=user_data['email'],
+            email=user_data['email'].strip(),
             first_name=user_data['first_name'],
             last_name=user_data['last_name'],
             password=user_data['password'],
