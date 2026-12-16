@@ -77,6 +77,10 @@ A comprehensive HR Management System built with Django REST Framework backend an
 #### Apply migrations (if not already done):
 - python manage.py migrate
 
+#### Configure the temporary admin login:
+- Copy `backend/.env.example` to `backend/.env` if needed.
+- Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`. Only these credentials can sign in to the application; the admin user is created on first login.
+
 #### Start the Django development server:
 - python manage.py runserver
 - Your backend will now be running at http://localhost:8000.

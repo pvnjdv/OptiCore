@@ -82,7 +82,7 @@ class UserSerializer(serializers.ModelSerializer):
             'approved_by', 'approved_by_name', 'approved_at', 'rejection_reason'
         ]
         read_only_fields = [
-            'id', 'username', 'date_joined', 'is_approved', 'approval_status', 
+            'id', 'username', 'email', 'role', 'date_joined', 'is_approved', 'approval_status',
             'approved_by', 'approved_at', 'rejection_reason'
         ]
     

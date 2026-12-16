@@ -24,7 +24,6 @@ export const login = createAsyncThunk(
       
       return response
     } catch (error) {
-      console.error('Login error:', error)
       const errorMessage = error.response?.data?.detail ||
                           error.response?.data?.message ||
                           error.response?.data?.non_field_errors?.[0] ||

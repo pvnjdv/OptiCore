@@ -14,14 +14,7 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     // Enhanced logging for debugging network issues
-    console.log('🚀 API Request:', {
-      url: config.url,
-      method: config.method,
-      baseURL: config.baseURL,
-      headers: config.headers,
-      data: config.data,
-      timeout: config.timeout
-    })
+    if (config.url?.includes('/auth/login/')) return config
     
     const token = localStorage.getItem('token')
     if (token && token !== 'null' && token !== 'undefined') {
@@ -56,21 +49,9 @@ api.interceptors.request.use(
 // Response interceptor for error handling and token refresh
 api.interceptors.response.use(
   (response) => {
-    console.log('✅ API Response:', {
-      status: response.status,
-      url: response.config?.url,
-      data: response.data
-    })
     return response.data
   },
   async (error) => {
-    console.error('❌ API Error Details:', {
-      message: error.message,
-      code: error.code,
-      response: error.response,
-      request: error.request,
-      config: error.config
-    })
     
     // Log network-specific errors
     if (error.code === 'NETWORK_ERROR' || error.message.includes('Network Error')) {
@@ -86,7 +67,7 @@ api.interceptors.response.use(
     const originalRequest = error.config
 
     // Handle 401 errors or token validation errors
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/login/')) {
       originalRequest._retry = true
 
       // Check if it's a token validation error
@@ -110,8 +91,9 @@ api.interceptors.response.use(
             { refresh: refreshToken }
           )
           
-          const { access } = response.data
+          const { access, refresh } = response.data
           localStorage.setItem('token', access)
+          if (refresh) localStorage.setItem('refreshToken', refresh)
           
           // Retry the original request with new token
           originalRequest.headers.Authorization = `Bearer ${access}`

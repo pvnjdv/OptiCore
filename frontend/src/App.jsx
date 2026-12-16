@@ -6,11 +6,9 @@ import { getCurrentUser } from './store/slices/authSlice'
 
 // Layout Components
 import Layout from './components/layout/Layout'
-import AuthLayout from './components/layout/AuthLayout'
 
 // Authentication Pages
 import Login from './pages/auth/Login'
-import Register from './pages/auth/Register'
 
 // HR Pages
 import HRDashboard from './pages/hr/Dashboard'
@@ -116,18 +114,6 @@ function App() {
           element={
             !isAuthenticated ? (
               <Login />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            !isAuthenticated ? (
-              <AuthLayout>
-                <Register />
-              </AuthLayout>
             ) : (
               <Navigate to="/" replace />
             )

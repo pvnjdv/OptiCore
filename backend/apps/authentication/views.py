@@ -6,17 +6,15 @@ from django.contrib.auth import login, logout
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
-import logging
+from django.conf import settings
+from django.utils.crypto import constant_time_compare
+from uuid import uuid4
 from .models import User
+from .token_auth import credential_fingerprint
 from .serializers import (
-    UserRegistrationSerializer, 
-    UserLoginSerializer, 
     UserSerializer,
     PasswordChangeSerializer
 )
-
-logger = logging.getLogger(__name__)
-
 
 @method_decorator(csrf_exempt, name='dispatch')
 class AuthViewSet(viewsets.GenericViewSet):
@@ -24,52 +22,32 @@ class AuthViewSet(viewsets.GenericViewSet):
     
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
     def register(self, request):
-        """User registration"""
-        serializer = UserRegistrationSerializer(data=request.data)
-        if serializer.is_valid():
-            user = serializer.save()
-            
-            # Different responses based on approval status
-            if user.approval_status == 'PENDING':
-                return Response({
-                    'message': 'Registration successful. Your account is pending approval. You will be able to login once HR approves your account.',
-                    'user': UserSerializer(user).data,
-                    'approval_status': user.approval_status
-                }, status=status.HTTP_201_CREATED)
-            else:
-                # Auto-approved users (HR/Admin) get tokens immediately
-                refresh = RefreshToken.for_user(user)
-                return Response({
-                    'user': UserSerializer(user).data,
-                    'refresh': str(refresh),
-                    'access': str(refresh.access_token),
-                }, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'detail': 'Registration is disabled.'}, status=status.HTTP_403_FORBIDDEN)
     
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
     def login(self, request):
         """User login"""
-        logger.info(f"Login attempt - Request data: {request.data}")
-        logger.info(f"Request headers: {dict(request.headers)}")
-        logger.info(f"Request method: {request.method}")
-        logger.info(f"Content type: {request.content_type}")
-        
-        serializer = UserLoginSerializer(data=request.data)
-        if serializer.is_valid():
-            user = serializer.validated_data['user']
-            logger.info(f"Login successful for user: {user.email}")
-            login(request, user)
-            refresh = RefreshToken.for_user(user)
-            response_data = {
-                'user': UserSerializer(user).data,
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            }
-            logger.info(f"Login response: {response_data}")
-            return Response(response_data)
-        
-        logger.error(f"Login failed - Serializer errors: {serializer.errors}")
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        email = request.data.get('email', '')
+        password = request.data.get('password', '')
+        if (not isinstance(email, str) or not isinstance(password, str)
+                or not settings.ADMIN_EMAIL or not settings.ADMIN_PASSWORD
+                or not constant_time_compare(email.strip().lower(), settings.ADMIN_EMAIL)
+                or not constant_time_compare(password, settings.ADMIN_PASSWORD)):
+            return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        user, created = User.objects.get_or_create(
+            email=settings.ADMIN_EMAIL,
+            defaults={'username': f'admin_{uuid4().hex}', 'first_name': 'Admin',
+                      'role': 'ADMIN_HR', 'is_approved': True, 'approval_status': 'APPROVED'},
+        )
+        if not created and (user.role != 'ADMIN_HR' or not user.can_login):
+            return Response({'detail': 'Configured admin account is not active and approved.'}, status=status.HTTP_403_FORBIDDEN)
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
+        refresh = RefreshToken.for_user(user)
+        refresh['admin_credentials'] = credential_fingerprint()
+        return Response({'user': UserSerializer(user).data, 'refresh': str(refresh), 'access': str(refresh.access_token)})
     
     @action(detail=False, methods=['post'])
     def logout(self, request):
