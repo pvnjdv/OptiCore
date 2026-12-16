@@ -7,7 +7,7 @@ import './EmployeeCreateForm.css';
 const initialValues = {
   first_name: '', last_name: '', email: '', password: '', role: 'EMPLOYEE',
   employee_id: '', position: '', department: '', manager: '', salary: '', hire_date: '',
-  phone: '', date_of_birth: '', address: '', emergency_contact_name: '', emergency_contact_phone: '',
+  phone: '', date_of_birth: '', city: '',
 };
 
 const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
@@ -25,8 +25,7 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
       user_data: { first_name: form.first_name.trim(), last_name: form.last_name.trim(), email: form.email.trim(), password: form.password, role: form.role, phone: form.phone || null },
       employee_id: form.employee_id.trim(), position: form.position.trim(), hire_date: form.hire_date,
       salary: form.salary, department: form.department || null, manager: form.manager || null,
-      date_of_birth: form.date_of_birth || null, address: form.address || null,
-      emergency_contact_name: form.emergency_contact_name || null, emergency_contact_phone: form.emergency_contact_phone || null,
+      date_of_birth: form.date_of_birth || null, address: form.city.trim() || null,
     };
     try {
       await api.post('/employees/', payload);
@@ -67,7 +66,7 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
           {field('Email', 'email', 'email', { required: true, placeholder: 'john.doe@company.com' })}
           {field('Phone', 'phone', 'tel', { placeholder: '+1234567890' })}
           {field('Date of birth', 'date_of_birth', 'date')}
-          {field('Address', 'address', 'text', { wide: true, multiline: true, placeholder: 'Employee address' })}
+          {field('City', 'city', 'text', { placeholder: 'e.g., Bengaluru' })}
         </div></section>
         <section><h2>Employment details</h2><div className="employee-form-grid">
           {field('Employee ID', 'employee_id', 'text', { required: true, placeholder: 'EMP001' })}
@@ -78,10 +77,6 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
           {field('Salary', 'salary', 'number', { required: true, placeholder: 'e.g., 50000', min: '0.01', step: '0.01' })}
           {field('Hire date', 'hire_date', 'date', { required: true })}
           <label className="employee-field"><span>Temporary password *</span><div className="employee-password"><input type={showPassword ? 'text' : 'password'} name="password" value={form.password} onChange={update} minLength={6} required autoComplete="new-password" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeSlashIcon /> : <EyeIcon />}</button></div><small>Employee sign-in is currently disabled.</small></label>
-        </div></section>
-        <section><h2>Emergency contact</h2><div className="employee-form-grid">
-          {field('Contact name', 'emergency_contact_name', 'text', { placeholder: 'Full name' })}
-          {field('Contact phone', 'emergency_contact_phone', 'tel', { placeholder: '+1234567890' })}
         </div></section>
         <div className="employee-form-actions"><button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Creating…' : 'Create employee'}</button></div>
       </form>

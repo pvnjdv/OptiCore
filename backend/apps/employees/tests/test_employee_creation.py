@@ -13,7 +13,7 @@ class EmployeeCreationTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + response.data['access'])
         self.payload = {
             'user_data': {'email': 'employee@example.com', 'first_name': 'Jane', 'last_name': 'Doe', 'password': 'secure-password', 'role': 'EMPLOYEE'},
-            'employee_id': 'EMP001', 'position': 'Developer', 'salary': '50000', 'hire_date': '2026-12-16',
+            'employee_id': 'EMP001', 'position': 'Developer', 'salary': '50000', 'hire_date': '2026-12-16', 'address': 'Bengaluru',
         }
 
     def test_create_employee_using_email_only(self):
@@ -21,6 +21,7 @@ class EmployeeCreationTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         employee = Employee.objects.get(employee_id='EMP001')
         self.assertEqual(employee.user.email, 'employee@example.com')
+        self.assertEqual(employee.address, 'Bengaluru')
         self.assertTrue(employee.user.check_password('secure-password'))
         self.assertNotIn('username', [field.name for field in User._meta.fields])
 
