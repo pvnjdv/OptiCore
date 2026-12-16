@@ -1,107 +1,18 @@
-import React, { useEffect, useState } from 'react'
-import performanceAPI from '../../services/performance'
-import GoalList from '../../components/performance/GoalList'
-import ReviewList from '../../components/performance/ReviewList'
+import React, { useEffect, useState } from 'react';
+import { getAllPages } from '../../services/pagination';
 
-// Simple NLP search UI for HR/Manager
-
-const ManagerPerformance = () => {
-  const [goals, setGoals] = useState([])
-  const [reviews, setReviews] = useState([])
-  const [query, setQuery] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [parsed, setParsed] = useState(null)
-  const [searchResults, setSearchResults] = useState([])
-  const [searchError, setSearchError] = useState(null)
-
-  const fetchData = async () => {
-    try {
-      const g = await performanceAPI.listGoals()
-      const r = await performanceAPI.listReviews()
-      setGoals(g.results || g || [])
-      setReviews(r.results || r || [])
-    } catch (e) {
-      console.error('Error fetching performance data', e)
-    }
-  }
-
-  useEffect(() => { fetchData() }, [])
-
-  const handleSearch = async () => {
-    if (!query || query.trim().length === 0) return
-    setSearching(true)
-    setSearchError(null)
-    try {
-      const res = await performanceAPI.nlpSearch(query)
-      // api wrapper returns data directly
-      setParsed(res.parsed || null)
-      setSearchResults(res.results || [])
-    } catch (err) {
-      console.error('NLP search error', err)
-      setSearchError('Search failed')
-    } finally {
-      setSearching(false)
-    }
-  }
-
-  return (
-    <div className="page performance-page">
-      <div className="page-header">
-        <h1>Performance Management</h1>
-        <p>Goals, reviews and feedback for your team</p>
-      </div>
-
-      <div className="grid two-column">
-        <aside className="search-panel">
-          <h3>Search Employees (Natural Language)</h3>
-          <div className="search-controls">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. Find Python developers with ML experience"
-              className="input"
-            />
-            <button className="btn primary" onClick={handleSearch} disabled={searching}>
-              {searching ? 'Searching...' : 'Search'}
-            </button>
-          </div>
-
-          {parsed && (
-            <div className="parsed-box">
-              <h4>Parsed</h4>
-              <pre style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(parsed, null, 2)}</pre>
-            </div>
-          )}
-
-          {searchError && <div className="error">{searchError}</div>}
-
-          {searchResults.length > 0 && (
-            <div className="search-results">
-              <h4>Results ({searchResults.length})</h4>
-              <ul>
-                {searchResults.map(r => (
-                  <li key={r.id} className="result-item">
-                    <div><strong>{r.name}</strong> — {r.position} ({r.years_of_service} yrs)</div>
-                    <div>Department: {r.department}</div>
-                    <div>Matched skills: {r.matched_skills && r.matched_skills.join(', ')}</div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </aside>
-        <section>
-          <h2>Team Goals</h2>
-          <GoalList goals={goals} onRefresh={fetchData} />
-        </section>
-
-        <section>
-          <h2>Reviews</h2>
-          <ReviewList reviews={reviews} onRefresh={fetchData} />
-        </section>
-      </div>
-    </div>
-  )
+export default function ManagerPerformance() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const load = async () => {
+    try { const [goals, reviews] = await Promise.all([getAllPages('/performance/goals/'), getAllPages('/performance/reviews/')]); setData({ goals, reviews }); setError(''); }
+    catch { setError('Could not load team performance.'); }
+  };
+  useEffect(() => { load(); }, []);
+  return <div><div className="page-header"><h1 className="page-title">Team performance</h1><button className="btn btn-secondary" onClick={load}>Refresh</button></div>
+    <div className="page-content">{error ? <p role="alert">{error}</p> : !data ? <p>Loading…</p> : <>
+      <h2 className="text-lg font-semibold mb-4">Team goals</h2>{data.goals.length ? <div className="department-grid">{data.goals.map(goal => <article className="department-tile" key={goal.id}><h3>{goal.title}</h3><p>{goal.owner_name}</p><small>Progress: {goal.progress_value}{goal.target_value ? ` / ${goal.target_value}` : ''} {goal.unit}</small></article>)}</div> : <p>No team goals available.</p>}
+      <h2 className="text-lg font-semibold mt-8 mb-4">Team reviews</h2>{data.reviews.length ? <div className="department-grid">{data.reviews.map(review => <article className="department-tile" key={review.id}><h3>{review.employee_name}</h3><p>{review.summary || 'No summary provided.'}</p><small>{review.status} · {review.period_start} – {review.period_end}</small></article>)}</div> : <p>No team reviews available.</p>}
+    </>}</div>
+  </div>;
 }
-
-export default ManagerPerformance

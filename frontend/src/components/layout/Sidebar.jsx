@@ -37,6 +37,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
         { path: '/manager/dashboard', label: 'Manager Dashboard', icon: ChartBarIcon },
         { path: '/manager/performance', label: 'Performance', icon: BeakerIcon },
         { path: '/manager/employees', label: 'My Team', icon: UsersIcon },
+        { path: '/manager/tasks', label: 'Projects & Tasks', icon: ClipboardDocumentListIcon },
         { path: '/manager/leaves', label: 'Leave Approvals', icon: CheckCircleIcon },
       ];
     } else {

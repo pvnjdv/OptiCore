@@ -7,6 +7,9 @@ from .serializers import ProjectSerializer, TaskSerializer
 from core.permissions import IsManagerOrAbove
 from rest_framework.decorators import action
 from apps.notifications.models import Notification
+from apps.employees.models import Employee
+from .models import ProjectMember
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
@@ -25,7 +28,21 @@ class ProjectViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         if self.request.user.role == 'EMPLOYEE':
             return queryset.filter(members__user=self.request.user).distinct()
+        if self.request.user.role == 'MANAGER':
+            return queryset.filter(manager__user=self.request.user)
         return queryset
+
+    def perform_create(self, serializer):
+        manager = serializer.validated_data.get('manager')
+        if self.request.user.role == 'MANAGER' and (not manager or manager.user_id != self.request.user.id):
+            raise PermissionDenied('Managers may only create projects they manage.')
+        serializer.save()
+
+    def perform_update(self, serializer):
+        manager = serializer.validated_data.get('manager', serializer.instance.manager)
+        if self.request.user.role == 'MANAGER' and manager.user_id != self.request.user.id:
+            raise PermissionDenied('Managers cannot transfer projects.')
+        serializer.save()
 
 class TaskViewSet(viewsets.ModelViewSet):
     queryset = Task.objects.all()
@@ -44,12 +61,37 @@ class TaskViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         if self.request.user.role == 'EMPLOYEE':
             return queryset.filter(assigned_to__user=self.request.user)
+        if self.request.user.role == 'MANAGER':
+            return queryset.filter(project__manager__user=self.request.user, assigned_to__manager__user=self.request.user)
         return queryset
 
     def perform_create(self, serializer):
-        task = serializer.save()
+        if self.request.user.role == 'MANAGER':
+            project = serializer.validated_data['project']
+            assignee = serializer.validated_data['assigned_to']
+            creator = Employee.objects.filter(user=self.request.user).first()
+            if not creator or project.manager_id != creator.id or assignee.manager_id != creator.id or assignee.status != 'ACTIVE':
+                raise PermissionDenied('Assign tasks only to active direct reports on your projects.')
+            task = serializer.save(created_by=creator)
+        else:
+            if 'created_by' not in serializer.validated_data:
+                raise ValidationError({'created_by': 'A task creator is required.'})
+            task = serializer.save()
+        ProjectMember.objects.get_or_create(project=task.project, employee=task.assigned_to)
         Notification.objects.create(recipient=task.assigned_to.user, sender=self.request.user,
             title='Task assigned', message=f'You have been assigned: {task.title}', notification_type='TASK_ASSIGNED')
+
+    def perform_update(self, serializer):
+        if self.request.user.role == 'MANAGER':
+            creator = Employee.objects.filter(user=self.request.user).first()
+            project = serializer.validated_data.get('project', serializer.instance.project)
+            assignee = serializer.validated_data.get('assigned_to', serializer.instance.assigned_to)
+            if not creator or project.manager_id != creator.id or assignee.manager_id != creator.id or assignee.status != 'ACTIVE':
+                raise PermissionDenied('Assign tasks only to active direct reports on your projects.')
+            task = serializer.save(created_by=serializer.instance.created_by)
+        else:
+            task = serializer.save()
+        ProjectMember.objects.get_or_create(project=task.project, employee=task.assigned_to)
 
     @action(detail=True, methods=['post'])
     def update_status(self, request, pk=None):
@@ -59,4 +101,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Invalid task status.'}, status=status.HTTP_400_BAD_REQUEST)
         task.status = new_status
         task.save(update_fields=['status', 'updated_at'])
+        if task.project.manager.user_id != request.user.id:
+            Notification.objects.create(recipient=task.project.manager.user, sender=request.user,
+                title='Task status updated', message=f'{task.title}: {task.get_status_display()}', notification_type='TASK_ASSIGNED')
         return Response(self.get_serializer(task).data)

@@ -54,6 +54,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         if self.request.user.role == 'EMPLOYEE':
             return queryset.filter(user=self.request.user)
+        if self.request.user.role == 'MANAGER':
+            return queryset.filter(Q(manager__user=self.request.user) | Q(user=self.request.user))
         return queryset
     
     def get_permissions(self):
@@ -155,6 +157,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         filters = build_search_filters(parsed)
 
         qs = Employee.objects.select_related('user', 'department').prefetch_related('projects').filter(status='ACTIVE')
+        if request.user.role == 'MANAGER':
+            qs = qs.filter(manager__user=request.user)
 
         # Role filter
         if filters.get('role_keyword'):

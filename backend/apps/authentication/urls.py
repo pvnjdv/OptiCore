@@ -22,6 +22,7 @@ from .dashboard_views import (
     DepartmentDistributionAPIView,
     RecentActivitiesAPIView,
     EmployeeDashboardAPIView,
+    ManagerDashboardAPIView,
 )
 
 router = DefaultRouter()
@@ -34,6 +35,7 @@ urlpatterns = [
     path('', include(router.urls)),
     path('dashboard/summary/', DashboardSummaryAPIView.as_view(), name='dashboard-summary'),
     path('dashboard/employee/', EmployeeDashboardAPIView.as_view(), name='employee-dashboard'),
+    path('dashboard/manager/', ManagerDashboardAPIView.as_view(), name='manager-dashboard'),
     path('dashboard/attendance-trend/', AttendanceTrendAPIView.as_view(), name='attendance-trend'),
     path('dashboard/department-distribution/', DepartmentDistributionAPIView.as_view(), name='department-distribution'),
     path('dashboard/recent-activities/', RecentActivitiesAPIView.as_view(), name='recent-activities'),

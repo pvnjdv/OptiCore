@@ -19,6 +19,8 @@ import HRPerformance from './pages/hr/Performance'
 // Manager Pages
 import ManagerDashboard from './pages/manager/Dashboard'
 import ManagerPerformance from './pages/manager/Performance'
+import ManagerTeam from './pages/manager/Team'
+import ManagerTasks from './pages/manager/Tasks'
 import Departments from './pages/hr/Departments'
 import Leaves from './pages/hr/Leaves'
 import Payroll from './pages/hr/Payroll'
@@ -186,7 +188,8 @@ function App() {
                   <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="profile" element={<Profile />} />
                   <Route path="settings" element={<AccountSettings />} />
-                  <Route path="employees" element={<Employees />} />
+                  <Route path="employees" element={<ManagerTeam />} />
+                  <Route path="tasks" element={<ManagerTasks />} />
                   <Route path="leaves" element={<Leaves />} />
                 </Routes>
               </RoleBasedRoute>

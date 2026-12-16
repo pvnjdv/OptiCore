@@ -24,8 +24,10 @@ class GoalViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_staff or user.is_superuser:
+        if user.is_staff or user.is_superuser or user.role == 'ADMIN_HR':
             return Goal.objects.all()
+        if user.role == 'MANAGER':
+            return Goal.objects.filter(owner__employee__manager__user=user)
         return Goal.objects.filter(owner=user)
 
     @action(detail=True, methods=['post'])
@@ -54,8 +56,10 @@ class ReviewViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_staff or user.is_superuser or getattr(user, 'role', None) in ('ADMIN_HR', 'MANAGER'):
+        if user.is_staff or user.is_superuser or user.role == 'ADMIN_HR':
             return Review.objects.all()
+        if user.role == 'MANAGER':
+            return Review.objects.filter(employee__employee__manager__user=user)
         return Review.objects.filter(employee=user)
 
     @action(detail=True, methods=['post'])

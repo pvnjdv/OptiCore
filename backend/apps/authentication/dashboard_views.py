@@ -32,6 +32,25 @@ class EmployeeDashboardAPIView(APIView):
             'unread_notifications': Notification.objects.filter(recipient=request.user, is_read=False).count(),
         })
 
+
+class ManagerDashboardAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'MANAGER':
+            return Response({'detail': 'Manager access required.'}, status=403)
+        team = Employee.objects.filter(manager__user=request.user, status='ACTIVE')
+        today = timezone.localdate()
+        tasks = Task.objects.filter(project__manager__user=request.user, assigned_to__in=team)
+        return Response({
+            'team_members': team.count(),
+            'present_today': AttendanceRecord.objects.filter(employee__in=team, date=today, status__in=['PRESENT', 'LATE', 'OVERTIME']).count(),
+            'pending_leaves': LeaveRequest.objects.filter(employee__in=team, status='PENDING').count(),
+            'active_projects': request.user.employee.managed_projects.filter(status='IN_PROGRESS').count() if hasattr(request.user, 'employee') else 0,
+            'open_tasks': tasks.exclude(status__in=['COMPLETED', 'CANCELLED']).count(),
+            'completed_tasks': tasks.filter(status='COMPLETED').count(),
+        })
+
 class DashboardSummaryAPIView(APIView):
     permission_classes = [IsAuthenticated]
 

@@ -15,3 +15,4 @@ class TaskSerializer(serializers.ModelSerializer):
         model = Task
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at')
+        extra_kwargs = {'created_by': {'required': False}}
