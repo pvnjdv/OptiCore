@@ -34,29 +34,6 @@ export const login = createAsyncThunk(
   }
 )
 
-export const register = createAsyncThunk(
-  'auth/register',
-  async (userData, { rejectWithValue }) => {
-    try {
-      const response = await authService.register(userData)
-      const token = response.access || response.token
-      const refreshToken = response.refresh || response.refreshToken
-      
-      if (token) localStorage.setItem('token', token)
-      if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
-      
-      return response
-    } catch (error) {
-      console.error('Registration error:', error)
-      const errorMessage = error.response?.data?.detail ||
-                          error.response?.data?.message ||
-                          error.response?.data?.non_field_errors?.[0] ||
-                          error.message ||
-                          'Registration failed'
-      return rejectWithValue(errorMessage)
-    }
-  }
-)
 
 export const logout = createAsyncThunk(
   'auth/logout',
@@ -165,22 +142,6 @@ const authSlice = createSlice({
         state.isAuthenticated = false
         state.user = null
         state.token = null
-        state.error = action.payload
-      })
-      // Register
-      .addCase(register.pending, (state) => {
-        state.isLoading = true
-        state.error = null
-      })
-      .addCase(register.fulfilled, (state, action) => {
-        state.isLoading = false
-        state.isAuthenticated = true
-        state.user = action.payload.user
-        state.token = action.payload.access || action.payload.token
-        state.error = null
-      })
-      .addCase(register.rejected, (state, action) => {
-        state.isLoading = false
         state.error = action.payload
       })
       // Logout

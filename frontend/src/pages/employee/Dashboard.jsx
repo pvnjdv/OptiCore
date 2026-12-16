@@ -89,9 +89,6 @@ const EmployeeDashboard = () => {
 
   const handleQuickAction = (action) => {
     switch (action) {
-      case 'clock':
-        navigate('/employee/attendance');
-        break;
       case 'leave':
         navigate('/employee/leaves');
         break;
@@ -156,9 +153,6 @@ const EmployeeDashboard = () => {
           <div className="card-header">Quick Actions</div>
           <div className="card-body">
             <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              <button className="btn btn-primary" onClick={() => handleQuickAction('clock')}>
-                Clock In/Out
-              </button>
               <button className="btn btn-secondary" onClick={() => handleQuickAction('leave')}>
                 Request Leave
               </button>

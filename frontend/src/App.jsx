@@ -20,9 +20,7 @@ import ManagerDashboard from './pages/manager/Dashboard'
 import ManagerPerformance from './pages/manager/Performance'
 import Departments from './pages/hr/Departments'
 import Leaves from './pages/hr/Leaves'
-import Attendance from './pages/hr/Attendance'
 import Payroll from './pages/hr/Payroll'
-import EmployeeApprovals from './pages/hr/EmployeeApprovals'
 import SkillAnalysis from './pages/hr/SkillAnalysis'
 import ScheduledReports from './pages/hr/ScheduledReports'
 import CustomReports from './pages/hr/CustomReports'
@@ -34,7 +32,6 @@ import EmployeeDashboard from './pages/employee/Dashboard'
 import EmployeePerformance from './pages/employee/Performance'
 import Profile from './pages/employee/Profile'
 import Tasks from './pages/employee/Tasks'
-import MyAttendance from './pages/employee/Attendance'
 import MyLeaves from './pages/employee/Leaves'
 import Payslip from './pages/employee/Payslip'
 
@@ -166,10 +163,8 @@ function App() {
                   <Route path="skill-analysis" element={<SkillAnalysis />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leaves" element={<Leaves />} />
-                  <Route path="attendance" element={<Attendance />} />
                   <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="payroll" element={<Payroll />} />
-                  <Route path="employee-approvals" element={<EmployeeApprovals />} />
                   <Route path="scheduled-reports" element={<ScheduledReports />} />
                   <Route path="custom-reports" element={<CustomReports />} />
                   <Route path="settings" element={<Settings />} />
@@ -189,8 +184,6 @@ function App() {
                   <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="leaves" element={<Leaves />} />
-                  <Route path="attendance" element={<Attendance />} />
-                  <Route path="employee-approvals" element={<EmployeeApprovals />} />
                 </Routes>
               </RoleBasedRoute>
             }
@@ -211,7 +204,6 @@ function App() {
                     <Route path="dashboard" element={<EmployeeDashboard />} />
                     <Route path="profile" element={<Profile />} />
                     <Route path="tasks" element={<Tasks />} />
-                    <Route path="attendance" element={<MyAttendance />} />
                     <Route path="leaves" element={<MyLeaves />} />
                     <Route path="payslip" element={<Payslip />} />
                   </Routes>

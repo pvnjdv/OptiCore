@@ -7,12 +7,6 @@ const authService = {
     return response
   },
 
-  // Register
-  register: async (userData) => {
-    const response = await api.post('/auth/register/', userData)
-    return response
-  },
-
   // Logout
   logout: async (data) => {
     const response = await api.post('/auth/logout/', data)

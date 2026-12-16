@@ -19,7 +19,6 @@ import {
   UsersIcon,
   UserPlusIcon,
   ClockIcon,
-  ExclamationCircleIcon,
   CurrencyDollarIcon,
   PlusIcon,
   CheckCircleIcon,
@@ -193,7 +192,6 @@ const HRDashboard = () => {
         total_employees: analyticsData.employee_stats.total_employees,
         present_today: lastTrend.present || 0,
         pending_leaves: analyticsData.leave_analytics.pending,
-        pending_approvals: analyticsData.leave_analytics.pending,
         payroll_this_month: analyticsData.payroll_summary.this_month_payslips,
         on_leave_today: lastTrend.half_day || 0
       });
@@ -217,7 +215,6 @@ const HRDashboard = () => {
         total_employees: 0,
         present_today: 0,
         pending_leaves: 0,
-        pending_approvals: 0,
         payroll_this_month: 0
       });
       setAttendanceTrend([]);
@@ -232,12 +229,6 @@ const HRDashboard = () => {
     switch (action) {
       case 'add-employee':
         navigate('/hr/employees');
-        break;
-      case 'approvals':
-        navigate('/hr/employee-approvals');
-        break;
-      case 'attendance':
-        navigate('/hr/attendance');
         break;
       case 'payroll':
         navigate('/hr/payroll');
@@ -331,16 +322,6 @@ const HRDashboard = () => {
                 primary
               />
               <QuickActionButton
-                icon={CheckCircleIcon}
-                label="Approvals"
-                onClick={() => handleQuickAction('approvals')}
-              />
-              <QuickActionButton
-                icon={ClockIcon}
-                label="Attendance"
-                onClick={() => handleQuickAction('attendance')}
-              />
-              <QuickActionButton
                 icon={CurrencyDollarIcon}
                 label="Payroll"
                 onClick={() => handleQuickAction('payroll')}
@@ -420,13 +401,6 @@ const HRDashboard = () => {
             subtitle="Awaiting approval"
             icon={CalendarIcon}
             colorClass="text-orange-500"
-          />
-          <MetricCard
-            title="Pending Approvals"
-            value={summary?.pending_approvals || 0}
-            subtitle="New registrations"
-            icon={ExclamationCircleIcon}
-            colorClass="text-red-600"
           />
           <MetricCard
             title="Monthly Payroll"

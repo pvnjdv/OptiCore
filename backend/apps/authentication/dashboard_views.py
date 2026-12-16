@@ -34,11 +34,6 @@ class DashboardSummaryAPIView(APIView):
             status='PENDING'
         ).count()
 
-        # Pending user approvals
-        pending_approvals = User.objects.filter(
-            approval_status='PENDING'
-        ).count()
-
         # This month's payroll total
         current_month = today.month
         current_year = today.year
@@ -51,7 +46,6 @@ class DashboardSummaryAPIView(APIView):
             "total_employees": total_employees,
             "present_today": present_today,
             "pending_leaves": pending_leaves,
-            "pending_approvals": pending_approvals,
             "payroll_this_month": float(payroll_this_month)
         })
 
@@ -127,20 +121,6 @@ class RecentActivitiesAPIView(APIView):
     def get(self, request):
         activities = []
         now = timezone.now()
-        
-        # Recent user approvals
-        recent_approvals = User.objects.filter(
-            approval_status='APPROVED',
-            date_joined__gte=now - timedelta(days=7)
-        ).order_by('-date_joined')[:5]
-        
-        for user in recent_approvals:
-            activities.append({
-                "actor": "HR Admin",
-                "action": f"approved user registration for {user.first_name} {user.last_name}",
-                "target": user.email,
-                "timestamp": user.date_joined.isoformat()
-            })
         
         # Recent leave requests
         recent_leaves = LeaveRequest.objects.filter(
