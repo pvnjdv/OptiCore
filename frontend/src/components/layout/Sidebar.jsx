@@ -84,19 +84,21 @@ const Sidebar = ({ collapsed, onToggle }) => {
           })}
         </ul>
       </nav>
-      {user?.role === 'ADMIN_HR' && (
-        <div className={`sidebar-footer nav-item ${isActive('/hr/settings') ? 'active' : ''}`}>
-          <Link to="/hr/settings" className="nav-link" title={collapsed ? 'Settings' : undefined} aria-label="Settings">
-            <span className="nav-icon"><Cog6ToothIcon className="w-5 h-5" /></span>
-            <span className="nav-label">Settings</span>
-          </Link>
-        </div>
-      )}
-      <button className="sidebar-toggle" type="button" onClick={onToggle}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
-        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-        {collapsed ? <ChevronDoubleRightIcon /> : <ChevronDoubleLeftIcon />}
-      </button>
+      <div className="sidebar-footer">
+        {user?.role === 'ADMIN_HR' && (
+          <div className={`nav-item ${isActive('/hr/settings') ? 'active' : ''}`}>
+            <Link to="/hr/settings" className="nav-link" title={collapsed ? 'Settings' : undefined} aria-label="Settings">
+              <span className="nav-icon"><Cog6ToothIcon className="w-5 h-5" /></span>
+              <span className="nav-label">Settings</span>
+            </Link>
+          </div>
+        )}
+        <button className="sidebar-toggle" type="button" onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          {collapsed ? <ChevronDoubleRightIcon /> : <ChevronDoubleLeftIcon />}
+        </button>
+      </div>
     </aside>
   );
 };
