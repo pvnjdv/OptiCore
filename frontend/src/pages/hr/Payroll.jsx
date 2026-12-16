@@ -412,6 +412,10 @@ const Payroll = () => {
         </div>
       </div>
       
+      <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        Payroll calculations and payments are for demo use only. Processing is available when demo data is enabled.
+      </div>
+
       {/* Navigation Tabs */}
       <div className="flex border-b border-gray-200 mb-6">
         <button 

@@ -35,6 +35,7 @@ from .utils import (
     generate_bank_transfer_file
 )
 from django.db import transaction
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from core.permissions import IsHROrAdmin
 import csv
@@ -76,6 +77,12 @@ class PayrollRunViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         # Allow ADMIN_HR users to access payroll runs
         return [IsHROrAdmin()]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method not in ('GET', 'HEAD', 'OPTIONS') and not settings.USE_STUB:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Payroll processing is available only in demo mode until payroll rules are configured.')
     
     def get_queryset(self):
         user = self.request.user
@@ -162,6 +169,8 @@ class PayslipViewSet(viewsets.ReadOnlyModelViewSet):
         """
         Mark a payslip as paid.
         """
+        if not settings.USE_STUB:
+            return Response({'detail': 'Payroll payments are available only in demo mode.'}, status=status.HTTP_403_FORBIDDEN)
         payslip = self.get_object()
         payment_data = request.data
         
