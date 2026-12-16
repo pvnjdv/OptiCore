@@ -29,7 +29,7 @@ A comprehensive HR Management System built with Django REST Framework backend an
 **Backend:**
 - Django 4.2+
 - Django REST Framework
-- PostgreSQL
+- SQLite
 - JWT Authentication (djangorestframework-simplejwt)
 - Docker & Docker Compose
 
@@ -45,7 +45,7 @@ A comprehensive HR Management System built with Django REST Framework backend an
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   React App     │    │  Django API     │    │   PostgreSQL    │
+│   React App     │    │  Django API     │    │     SQLite      │
 │   (Frontend)    │◄──►│   (Backend)     │◄──►│   (Database)    │
 │                 │    │                 │    │                 │
 │ • HR Dashboard  │    │ • REST API      │    │ • User Models   │
