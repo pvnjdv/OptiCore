@@ -129,6 +129,11 @@
 }
 .account-menu-item.active, .account-menu-item:hover { background: #eef2ff; color: #4338ca; }
 .account-menu-item svg { width: 19px; height: 19px; }
+.notification-menu { width: min(320px, 85vw); max-height: 360px; overflow-y: auto; }
+.notification-heading { padding: 0.6rem 0.8rem; color: #1e293b; font-weight: 600; }
+.notification-item span { display: flex; flex-direction: column; }
+.notification-item small { margin-top: 0.2rem; color: #64748b; font-weight: 400; }
+.notification-empty { padding: 0.75rem; color: #64748b; font-size: 0.875rem; }
 .admin-profile { max-width: 640px; }
 .admin-profile dl > div { padding: 0.9rem 0; border-bottom: 1px solid #e2e8f0; }
 .admin-profile dt { font-size: 0.8rem; color: #64748b; }

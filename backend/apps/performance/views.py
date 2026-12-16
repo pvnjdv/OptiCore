@@ -14,6 +14,7 @@ import os
 import numpy as np
 import pandas as pd
 from pathlib import Path
+from core.permissions import IsManagerOrAbove
 
 
 class GoalViewSet(viewsets.ModelViewSet):
@@ -47,6 +48,9 @@ class ReviewViewSet(viewsets.ModelViewSet):
     queryset = Review.objects.select_related('employee', 'reviewer').all()
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsManagerOrAbove()]
 
     def get_queryset(self):
         user = self.request.user

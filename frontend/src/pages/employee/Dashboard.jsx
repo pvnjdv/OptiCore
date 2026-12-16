@@ -14,6 +14,7 @@ const EmployeeDashboard = () => {
     notifications: 0
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -24,26 +25,19 @@ const EmployeeDashboard = () => {
   const fetchEmployeeDashboardData = async () => {
     try {
       setLoading(true);
+      setError(false);
       
-      const [tasksResponse, balanceResponse, attendanceResponse, notificationsResponse] = await Promise.all([
-        api.get('/tasks/'), api.get('/leaves/leave-requests/balance/'),
-        api.get('/attendance/stats/'), api.get('/notifications/'),
-      ]);
-      const tasks = tasksResponse.results || tasksResponse;
-      const notifications = notificationsResponse.results || notificationsResponse;
+      const data = await api.get('/dashboard/employee/');
       setDashboardData({
-        myTasks: {
-          total: tasksResponse.count ?? tasks.length,
-          pending: tasks.filter(task => task.status === 'TODO' || task.status === 'IN_PROGRESS').length,
-          completed: tasks.filter(task => task.status === 'COMPLETED').length,
-        },
-        leaveBalance: balanceResponse.remaining,
-        workingDaysThisMonth: attendanceResponse.data?.present_days ?? 0,
-        notifications: notifications.filter(item => !item.is_read).length,
+        myTasks: data.tasks,
+        leaveBalance: data.leave_balance,
+        workingDaysThisMonth: data.present_days,
+        notifications: data.unread_notifications,
       });
       
     } catch (err) {
       console.error('Error fetching employee dashboard data:', err);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -71,6 +65,8 @@ const EmployeeDashboard = () => {
         <h1 className="page-title">Employee Dashboard</h1>
       </div>
       <div className="page-content">
+        {error && <p role="alert">Could not load dashboard data. Please refresh the page.</p>}
+        {!error && <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
           <div className="card">
             <div className="card-body">
@@ -98,7 +94,7 @@ const EmployeeDashboard = () => {
               <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#2c3e50' }}>
                 {loading ? '...' : dashboardData.workingDaysThisMonth}
               </div>
-              <small style={{ color: '#7f8c8d' }}>working days</small>
+              <small style={{ color: '#7f8c8d' }}>days present</small>
             </div>
           </div>
           <div className="card">
@@ -127,6 +123,7 @@ const EmployeeDashboard = () => {
             </div>
           </div>
         </div>
+        </>}
       </div>
     </div>
   );

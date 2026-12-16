@@ -34,6 +34,7 @@ import Profile from './pages/employee/Profile'
 import Tasks from './pages/employee/Tasks'
 import MyLeaves from './pages/employee/Leaves'
 import Payslip from './pages/employee/Payslip'
+import AccountSettings from './pages/employee/AccountSettings'
 
 // Shared Pages
 import NotFound from './pages/shared/NotFound'
@@ -184,6 +185,7 @@ function App() {
                   <Route path="dashboard" element={<ManagerDashboard />} />
                   <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="profile" element={<Profile />} />
+                  <Route path="settings" element={<AccountSettings />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="leaves" element={<Leaves />} />
                 </Routes>
@@ -204,7 +206,9 @@ function App() {
                 <RoleBasedRoute allowedRoles={['EMPLOYEE']}>
                   <Routes>
                     <Route path="dashboard" element={<EmployeeDashboard />} />
+                    <Route path="performance" element={<EmployeePerformance />} />
                     <Route path="profile" element={<Profile />} />
+                    <Route path="settings" element={<AccountSettings />} />
                     <Route path="tasks" element={<Tasks />} />
                     <Route path="leaves" element={<MyLeaves />} />
                     <Route path="payslip" element={<Payslip />} />

@@ -8,7 +8,6 @@ import {
   BuildingOfficeIcon,
   DocumentTextIcon,
   CurrencyDollarIcon,
-  UserIcon,
   ClipboardDocumentListIcon,
   BeakerIcon,
   Cog6ToothIcon,
@@ -44,7 +43,6 @@ const Sidebar = ({ collapsed, onToggle }) => {
       return [
         { path: '/employee/dashboard', label: 'Dashboard', icon: ChartBarIcon },
         { path: '/employee/performance', label: 'Performance', icon: BeakerIcon },
-        { path: '/employee/profile', label: 'Profile', icon: UserIcon },
         { path: '/employee/tasks', label: 'Tasks', icon: ClipboardDocumentListIcon },
         { path: '/employee/leaves', label: 'My Leaves', icon: DocumentTextIcon },
         { path: '/employee/payslip', label: 'Payslip', icon: CurrencyDollarIcon },
@@ -78,9 +76,9 @@ const Sidebar = ({ collapsed, onToggle }) => {
         </ul>
       </nav>
       <div className="sidebar-footer">
-        {user?.role === 'ADMIN_HR' && (
-          <div className={`nav-item ${isActive('/hr/settings') ? 'active' : ''}`}>
-            <Link to="/hr/settings" className="nav-link" title={collapsed ? 'Settings' : undefined} aria-label="Settings">
+        {user && (
+          <div className={`nav-item ${isActive(user.role === 'ADMIN_HR' ? '/hr/settings' : user.role === 'MANAGER' ? '/manager/settings' : '/employee/settings') ? 'active' : ''}`}>
+            <Link to={user.role === 'ADMIN_HR' ? '/hr/settings' : user.role === 'MANAGER' ? '/manager/settings' : '/employee/settings'} className="nav-link" title={collapsed ? 'Settings' : undefined} aria-label="Settings">
               <span className="nav-icon"><Cog6ToothIcon className="w-5 h-5" /></span>
               <span className="nav-label">Settings</span>
             </Link>

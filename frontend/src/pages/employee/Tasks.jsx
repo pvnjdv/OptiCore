@@ -1,17 +1,26 @@
 import React, { useEffect, useState } from 'react';
+import { getAllPages } from '../../services/pagination';
 import api from '../../services/api';
+import toast from 'react-hot-toast';
 
 export default function Tasks() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [saving, setSaving] = useState(null);
   useEffect(() => {
-    api.get('/tasks/').then(data => setTasks(data.results || data)).catch(() => setError(true)).finally(() => setLoading(false));
+    getAllPages('/tasks/').then(setTasks).catch(() => setError(true)).finally(() => setLoading(false));
   }, []);
+  const setStatus = async (task, status) => {
+    setSaving(task.id);
+    try { const updated = await api.post(`/tasks/${task.id}/update_status/`, { status }); setTasks(current => current.map(item => item.id === task.id ? updated : item)); toast.success('Task updated.'); }
+    catch { toast.error('Could not update task.'); }
+    finally { setSaving(null); }
+  };
   return <div><div className="page-header"><h1 className="page-title">My Tasks</h1></div><div className="page-content">
     {loading ? <p>Loading tasks…</p> : error ? <p>Could not load tasks.</p> : !tasks.length ? <p>No tasks assigned.</p> :
-      <table className="table"><thead><tr><th>Task</th><th>Project</th><th>Priority</th><th>Due date</th><th>Status</th></tr></thead>
-        <tbody>{tasks.map(task => <tr key={task.id}><td>{task.title}</td><td>{task.project_name}</td><td>{task.priority}</td><td>{task.due_date || '—'}</td><td>{task.status.replaceAll('_', ' ')}</td></tr>)}</tbody>
+      <table className="table"><thead><tr><th>Task</th><th>Project</th><th>Priority</th><th>Due date</th><th>Status</th><th>Update</th></tr></thead>
+        <tbody>{tasks.map(task => <tr key={task.id}><td>{task.title}</td><td>{task.project_name}</td><td>{task.priority}</td><td>{task.due_date || '—'}</td><td>{task.status.replaceAll('_', ' ')}</td><td><select aria-label={`Status for ${task.title}`} className="form-control" value={task.status} disabled={saving === task.id || task.status === 'CANCELLED'} onChange={event => setStatus(task, event.target.value)}>{['TODO', 'IN_PROGRESS', 'REVIEW', 'COMPLETED', ...(task.status === 'CANCELLED' ? ['CANCELLED'] : [])].map(status => <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}</select></td></tr>)}</tbody>
       </table>}
   </div></div>;
 }

@@ -7,6 +7,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from .models import LeaveType, LeaveRequest, ResignationRequest
 from .serializers import LeaveTypeSerializer, LeaveRequestSerializer, ResignationRequestSerializer
 from apps.employees.models import Employee
+from apps.notifications.models import Notification
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -79,8 +80,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
                 start_date__year=timezone.now().year
             ).aggregate(total=Sum('days_requested'))['total'] or 0
             
-            # Get total allowed days (assuming 25 for now)
-            total_days = 25
+            total_days = LeaveType.objects.filter(is_active=True).aggregate(total=Sum('days_allowed_per_year'))['total'] or 0
             remaining_days = total_days - used_days
             
             return Response({
@@ -90,9 +90,9 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             })
         except Employee.DoesNotExist:
             return Response({
-                'total': 25,
+                'total': 0,
                 'used': 0,
-                'remaining': 25
+                'remaining': 0
             })
 
     @action(detail=True, methods=['post'])
@@ -139,6 +139,8 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             leave_request.approved_by = approver
             leave_request.processed_on = timezone.now()
             leave_request.save()
+            Notification.objects.create(recipient=leave_request.employee.user, sender=request.user,
+                title='Leave approved', message=f'Your leave request for {leave_request.start_date} to {leave_request.end_date} was approved.', notification_type='LEAVE_REQUEST')
             
             serializer = self.get_serializer(leave_request)
             return Response({
@@ -200,6 +202,8 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             leave_request.rejection_reason = rejection_reason
             leave_request.processed_on = timezone.now()
             leave_request.save()
+            Notification.objects.create(recipient=leave_request.employee.user, sender=request.user,
+                title='Leave rejected', message=f'Your leave request for {leave_request.start_date} to {leave_request.end_date} was rejected.', notification_type='LEAVE_REQUEST')
             
             serializer = self.get_serializer(leave_request)
             return Response({
