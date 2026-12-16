@@ -27,6 +27,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
         { path: '/hr/dashboard', label: 'HR Dashboard', icon: ChartBarIcon },
         { path: '/hr/performance', label: 'Performance', icon: BeakerIcon },
         { path: '/hr/employees', label: 'Employees', icon: UsersIcon },
+        { path: '/hr/tasks', label: 'Tasks', icon: ClipboardDocumentListIcon },
         { path: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
         { path: '/hr/leaves', label: 'Leave Requests', icon: DocumentTextIcon },
         { path: '/hr/payroll', label: 'Payroll', icon: CurrencyDollarIcon },

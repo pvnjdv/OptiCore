@@ -3,7 +3,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import viewsets, status
 from django.core.files.base import ContentFile
-from django.core.cache import cache
 from django.http import HttpResponse
 from django.utils import timezone
 from django.db.models import Count, Sum, Avg
@@ -30,20 +29,18 @@ def get_dashboard_analytics(request):
     user = request.user
     permissions = getattr(user, 'permissions', get_user_permissions(user))
 
-    cache_key = f"analytics:dashboard:{user.id}:{user.role}"
-    cached_payload = cache.get(cache_key)
-    if cached_payload:
-        return Response(cached_payload)
-
+    today = timezone.localdate()
     analytics_data = {
         'employee_stats': get_employee_stats(user, permissions),
         'attendance_trends': get_attendance_trends(user, permissions),
         'leave_analytics': get_leave_analytics(user, permissions),
         'payroll_summary': get_payroll_summary(user, permissions),
         'department_distribution': get_department_distribution(user, permissions),
+        'on_leave_today': LeaveRequest.objects.filter(status='APPROVED', start_date__lte=today, end_date__gte=today).values('employee_id').distinct().count(),
+        'task_counts': {'open': Task.objects.exclude(status__in=['COMPLETED', 'CANCELLED']).count(), 'completed': Task.objects.filter(status='COMPLETED').count()},
+        'recent_activity': list(Notification.objects.filter(recipient=user).values('id', 'title', 'message', 'created_at')[:10]),
     }
 
-    cache.set(cache_key, analytics_data, timeout=60)
     return Response(analytics_data)
 
 
@@ -149,7 +146,7 @@ def get_employee_stats(user, permissions):
 
     return {
         'total_employees': base_queryset.count(),
-        'active_employees': base_queryset.filter(user__is_active=True).count(),
+        'active_employees': base_queryset.filter(user__is_active=True, status='ACTIVE').count(),
         'new_hires_this_month': base_queryset.filter(
             hire_date__year=datetime.now().year,
             hire_date__month=datetime.now().month
@@ -228,7 +225,8 @@ def get_payroll_summary(user, permissions):
         'this_month_payslips': base_queryset.filter(
             payroll_run__year=current_year,
             payroll_run__month=current_month
-        ).count()
+        ).count(),
+        'this_month_amount': base_queryset.filter(payroll_run__year=current_year, payroll_run__month=current_month).aggregate(total=Sum('net_salary'))['total'] or 0,
     }
 
 def get_department_distribution(user, permissions):
@@ -294,7 +292,7 @@ def export_employee_csv(employees):
 
     for emp in employees:
         writer.writerow([
-            emp.id,
+            emp.employee_id,
             f"{emp.user.first_name} {emp.user.last_name}",
             emp.user.email,
             emp.department.name if emp.department else '',
@@ -312,7 +310,7 @@ def export_employee_excel(employees):
     data = []
     for emp in employees:
         data.append({
-            'Employee ID': emp.id,
+            'Employee ID': emp.employee_id,
             'Name': f"{emp.user.first_name} {emp.user.last_name}",
             'Email': emp.user.email,
             'Department': emp.department.name if emp.department else '',
@@ -385,8 +383,8 @@ def export_attendance_csv(queryset):
     for record in queryset:
         work_hours = None
         overtime = 0
-        if record.check_in and record.check_out:
-            duration = record.check_out - record.check_in
+        if record.clock_in_time and record.clock_out_time:
+            duration = record.clock_out_time - record.clock_in_time
             work_hours = duration.total_seconds() / 3600
             if work_hours > 9:  # Assuming 9 hours is standard
                 overtime = work_hours - 9
@@ -396,8 +394,8 @@ def export_attendance_csv(queryset):
             f"{record.employee.user.first_name} {record.employee.user.last_name}",
             record.employee.department.name if record.employee.department else '',
             record.status,
-            record.check_in,
-            record.check_out,
+            record.clock_in_time,
+            record.clock_out_time,
             f"{work_hours:.2f}" if work_hours else '',
             f"{overtime:.2f}" if overtime > 0 else ''
         ])
@@ -410,8 +408,8 @@ def export_attendance_excel(queryset):
     for record in queryset:
         work_hours = None
         overtime = 0
-        if record.check_in and record.check_out:
-            duration = record.check_out - record.check_in
+        if record.clock_in_time and record.clock_out_time:
+            duration = record.clock_out_time - record.clock_in_time
             work_hours = duration.total_seconds() / 3600
             if work_hours > 9:
                 overtime = work_hours - 9
@@ -421,8 +419,8 @@ def export_attendance_excel(queryset):
             'Employee': f"{record.employee.user.first_name} {record.employee.user.last_name}",
             'Department': record.employee.department.name if record.employee.department else '',
             'Status': record.status,
-            'Check In': record.check_in,
-            'Check Out': record.check_out,
+            'Check In': record.clock_in_time.isoformat() if record.clock_in_time else '',
+            'Check Out': record.clock_out_time.isoformat() if record.clock_out_time else '',
             'Work Hours': f"{work_hours:.2f}" if work_hours else '',
             'Overtime': f"{overtime:.2f}" if overtime > 0 else ''
         })

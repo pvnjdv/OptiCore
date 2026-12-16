@@ -203,6 +203,12 @@ class AttendanceSettingsSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at')
 
+    def validate(self, attrs):
+        for field in ('standard_work_hours', 'overtime_threshold_hours'):
+            if field in attrs and not 0 < attrs[field] <= 24:
+                raise serializers.ValidationError({field: 'Enter a value greater than 0 and at most 24 hours.'})
+        return attrs
+
 
 # Backward compatibility
 class AttendanceSerializer(AttendanceRecordSerializer):

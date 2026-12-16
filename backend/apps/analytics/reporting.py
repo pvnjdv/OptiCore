@@ -10,7 +10,7 @@ def build_employee_rows(queryset):
     rows = []
     for emp in queryset:
         rows.append({
-            'Employee ID': emp.id,
+            'Employee ID': emp.employee_id,
             'Name': f"{emp.user.first_name} {emp.user.last_name}",
             'Email': emp.user.email,
             'Department': emp.department.name if emp.department else '',
@@ -39,8 +39,8 @@ def build_attendance_rows(queryset):
             'Employee': f"{record.employee.user.first_name} {record.employee.user.last_name}",
             'Department': record.employee.department.name if record.employee.department else '',
             'Status': record.status,
-            'Check In': record.clock_in_time,
-            'Check Out': record.clock_out_time,
+            'Check In': record.clock_in_time.isoformat() if record.clock_in_time else '',
+            'Check Out': record.clock_out_time.isoformat() if record.clock_out_time else '',
             'Work Hours': f"{work_hours:.2f}" if work_hours else '',
             'Overtime': f"{overtime:.2f}" if overtime > 0 else ''
         })

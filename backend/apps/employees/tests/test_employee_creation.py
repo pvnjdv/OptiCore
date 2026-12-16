@@ -63,3 +63,14 @@ class EmployeeCreationTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data['name'], 'Engineering')
         self.assertIsNone(response.data['head'])
+
+    def test_terminating_employee_disables_their_account(self):
+        created = self.client.post('/api/v1/employees/', self.payload, format='json')
+        self.assertEqual(created.status_code, 201)
+        employee = Employee.objects.get(employee_id='EMP001')
+        response = self.client.post(f'/api/v1/employees/{employee.id}/terminate/', {'termination_date': '2026-12-17'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        employee.user.refresh_from_db()
+        self.assertFalse(employee.user.is_active)
+        self.client.credentials()
+        self.assertEqual(self.client.post('/api/v1/auth/login/', {'email': employee.user.email, 'password': 'secure-password'}).status_code, 401)

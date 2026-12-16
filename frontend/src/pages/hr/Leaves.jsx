@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import { useSelector } from 'react-redux';
+import LeaveTypeSettings from './LeaveTypeSettings';
+import { getAllPages } from '../../services/pagination';
 
 const Leaves = () => {
   const [leaveRequests, setLeaveRequests] = useState([]);
@@ -9,6 +12,8 @@ const Leaves = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [selectedLeave, setSelectedLeave] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const { user } = useSelector(state => state.auth);
 
   useEffect(() => {
     fetchLeaveRequests();
@@ -19,7 +24,7 @@ const Leaves = () => {
       setLoading(true);
       // Add timestamp to prevent caching
       const timestamp = new Date().getTime();
-      const response = await api.get(`/leaves/leave-requests/?t=${timestamp}`);
+      const response = await getAllPages(`/leaves/leave-requests/?status=PENDING&t=${timestamp}`);
       console.log('HR/Manager Leave Requests Response:', response);
       
       const requests = response.results || response || [];
@@ -112,7 +117,7 @@ const Leaves = () => {
     <div>
       <div className="page-header">
         <h1 className="page-title">Leave Management</h1>
-        <button className="btn btn-primary" onClick={fetchLeaveRequests}>Refresh</button>
+        <div className="flex gap-2">{user?.role === 'ADMIN_HR' && <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>Leave settings</button>}<button className="btn btn-primary" onClick={fetchLeaveRequests}>Refresh</button></div>
       </div>
       <div className="page-content">
         <div className="card">
@@ -205,6 +210,7 @@ const Leaves = () => {
         </div>
       </div>
 
+      {showSettings && <LeaveTypeSettings onClose={() => setShowSettings(false)} />}
       {/* Reject Modal */}
       {showRejectModal && (
         <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>

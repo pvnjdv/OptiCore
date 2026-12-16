@@ -9,7 +9,10 @@ export default function Tasks() {
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(null);
   useEffect(() => {
-    getAllPages('/tasks/').then(setTasks).catch(() => setError(true)).finally(() => setLoading(false));
+    const load = () => getAllPages('/tasks/').then(data => { setTasks(data); setError(false); }).catch(() => setError(true)).finally(() => setLoading(false));
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
   }, []);
   const setStatus = async (task, status) => {
     setSaving(task.id);

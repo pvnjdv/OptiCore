@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
 import EmployeeCreateForm from './EmployeeCreateForm';
+import { getAllPages } from '../../services/pagination';
 
 const Employees = () => {
   const [employees, setEmployees] = useState([]);
@@ -25,28 +26,14 @@ const Employees = () => {
     fetchEmployees();
     fetchDepartments();
     fetchManagers();
+    const timer = setInterval(() => fetchEmployees(true), 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  const fetchEmployees = async () => {
+  const fetchEmployees = async (silent = false) => {
     try {
-      setLoading(true);
-      console.log('Fetching employees...');
-      const response = await api.get('/employees/');
-      console.log('Employees API response:', response);
-      console.log('Response status:', response.status);
-      console.log('Response data:', response.data);
-      
-      // Handle different response formats
-      const employeeData = response.results || response.data || response || [];
-      console.log('Processed employee data:', employeeData);
-      console.log('Is array?', Array.isArray(employeeData));
-      console.log('Length:', employeeData.length);
-      
-      if (employeeData.length > 0) {
-        console.log('First employee structure:', employeeData[0]);
-        console.log('First employee user:', employeeData[0].user);
-        console.log('First employee user_details:', employeeData[0].user_details);
-      }
+      if (silent !== true) setLoading(true);
+      const employeeData = await getAllPages('/employees/');
       
       setEmployees(Array.isArray(employeeData) ? employeeData : []);
       setError(null);
@@ -164,8 +151,7 @@ const Employees = () => {
 
   const fetchDepartments = async () => {
     try {
-      const response = await api.get('/departments/');
-      setDepartments(response.results || response.data || response || []);
+      setDepartments(await getAllPages('/departments/'));
     } catch (err) {
       console.error('Error fetching departments:', err);
     }
@@ -173,8 +159,7 @@ const Employees = () => {
 
   const fetchManagers = async () => {
     try {
-      const response = await api.get('/employees/');
-      const employeeData = response.results || response.data || response || [];
+      const employeeData = await getAllPages('/employees/');
       // Filter for active managers and HR admins only
       const managerList = employeeData.filter(emp => 
         (emp.user_details?.role === 'MANAGER' || emp.user_details?.role === 'ADMIN_HR') &&

@@ -51,7 +51,7 @@ const DEPARTMENT_COLORS = {
 };
 
 const getDepartmentColor = (departmentName) => {
-  return DEPARTMENT_COLORS[departmentName] || COLORS[Math.floor(Math.random() * COLORS.length)];
+  return DEPARTMENT_COLORS[departmentName] || COLORS[0];
 };
 
 function MetricCard({ title, value, subtitle, icon: Icon, colorClass, trend, trendValue }) {
@@ -169,19 +169,23 @@ const HRDashboard = () => {
   const [departmentData, setDepartmentData] = useState([]);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
   
 
   useEffect(() => {
     fetchDashboardData();
+    const timer = setInterval(() => fetchDashboardData(true), 30000);
+    return () => clearInterval(timer);
   }, []);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       console.log('🔄 Fetching dashboard data...');
 
       // Fetch analytics data from the new analytics endpoint
       const analyticsData = await api.get('analytics/dashboard/');
+      setDashboardError('');
 
       console.log('✅ Analytics data loaded:', analyticsData);
 
@@ -189,11 +193,14 @@ const HRDashboard = () => {
 
       // Transform data for the dashboard components
       setSummary({
-        total_employees: analyticsData.employee_stats.total_employees,
-        present_today: lastTrend.present || 0,
+        total_employees: analyticsData.employee_stats.active_employees,
+        present_today: (lastTrend.present || 0) + (lastTrend.late || 0),
+        absent_today: lastTrend.absent || 0,
         pending_leaves: analyticsData.leave_analytics.pending,
-        payroll_this_month: analyticsData.payroll_summary.this_month_payslips,
-        on_leave_today: lastTrend.half_day || 0
+        payroll_this_month: Number(analyticsData.payroll_summary.this_month_amount || 0),
+        on_leave_today: analyticsData.on_leave_today,
+        open_tasks: analyticsData.task_counts.open,
+        completed_tasks: analyticsData.task_counts.completed,
       });
 
       setAttendanceTrend(analyticsData.attendance_trends);
@@ -204,22 +211,12 @@ const HRDashboard = () => {
       })));
 
       // Set empty activities for now (can be enhanced later)
-      setActivities([]);
+      setActivities(analyticsData.recent_activity.map(item => ({ actor: item.title, action: item.message, timestamp: item.created_at })));
 
     } catch (error) {
       console.error('❌ Error fetching dashboard data:', error);
-      toast.error('Failed to load dashboard data');
-
-      // Set fallback data
-      setSummary({
-        total_employees: 0,
-        present_today: 0,
-        pending_leaves: 0,
-        payroll_this_month: 0
-      });
-      setAttendanceTrend([]);
-      setDepartmentData([]);
-      setActivities([]);
+      setDashboardError('Could not refresh dashboard data.');
+      if (!silent) toast.error('Failed to load dashboard data');
     } finally {
       setLoading(false);
     }
@@ -234,7 +231,7 @@ const HRDashboard = () => {
         navigate('/hr/payroll');
         break;
       default:
-        toast.success(`${action} clicked - Feature coming soon!`);
+        break;
     }
   };
 
@@ -305,6 +302,7 @@ const HRDashboard = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {dashboardError && <div className="alert alert-error" role="alert">{dashboardError}</div>}
         {/* Header */}
         <div className="mb-8">
           <div className="page-header">
@@ -364,7 +362,7 @@ const HRDashboard = () => {
                 </div>
                 <div className="flex items-center space-x-2">
                   <div className="w-3 h-3 bg-red-400 rounded-full"></div>
-                  <span>{(summary?.total_employees || 0) - (summary?.present_today || 0) - (summary?.on_leave_today || 0)} Absent</span>
+                  <span>{summary?.absent_today || 0} Recorded absent</span>
                 </div>
               </div>
             </div>
@@ -383,8 +381,6 @@ const HRDashboard = () => {
             subtitle="Active employees"
             icon={UsersIcon}
             colorClass="text-indigo-600"
-            trend="up"
-            trendValue="12"
           />
           <MetricCard
             title="Present Today"
@@ -392,8 +388,6 @@ const HRDashboard = () => {
             subtitle={`Out of ${summary?.total_employees || 0}`}
             icon={UserPlusIcon}
             colorClass="text-green-600"
-            trend="up"
-            trendValue="5"
           />
           <MetricCard
             title="Pending Leaves"
@@ -408,9 +402,8 @@ const HRDashboard = () => {
             subtitle="This month"
             icon={CurrencyDollarIcon}
             colorClass="text-purple-600"
-            trend="up"
-            trendValue="8"
           />
+          <MetricCard title="Open Tasks" value={summary?.open_tasks || 0} subtitle={`${summary?.completed_tasks || 0} completed`} icon={CheckCircleIcon} colorClass="text-indigo-600" />
         </div>
 
         {/* Charts Section */}

@@ -10,6 +10,7 @@ from apps.notifications.models import Notification
 from apps.employees.models import Employee
 from .models import ProjectMember
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from apps.authentication.models import User
 
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
@@ -80,6 +81,9 @@ class TaskViewSet(viewsets.ModelViewSet):
         ProjectMember.objects.get_or_create(project=task.project, employee=task.assigned_to)
         Notification.objects.create(recipient=task.assigned_to.user, sender=self.request.user,
             title='Task assigned', message=f'You have been assigned: {task.title}', notification_type='TASK_ASSIGNED')
+        for admin in User.objects.filter(role='ADMIN_HR', is_active=True).exclude(id=self.request.user.id):
+            Notification.objects.create(recipient=admin, sender=self.request.user,
+                title='Task assigned', message=f'{task.title} assigned to {task.assigned_to.user.get_full_name()}.', notification_type='TASK_ASSIGNED')
 
     def perform_update(self, serializer):
         if self.request.user.role == 'MANAGER':
@@ -101,7 +105,13 @@ class TaskViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Invalid task status.'}, status=status.HTTP_400_BAD_REQUEST)
         task.status = new_status
         task.save(update_fields=['status', 'updated_at'])
+        if task.assigned_to.user_id != request.user.id:
+            Notification.objects.create(recipient=task.assigned_to.user, sender=request.user,
+                title='Task status updated', message=f'{task.title}: {task.get_status_display()}', notification_type='TASK_ASSIGNED')
         if task.project.manager.user_id != request.user.id:
             Notification.objects.create(recipient=task.project.manager.user, sender=request.user,
+                title='Task status updated', message=f'{task.title}: {task.get_status_display()}', notification_type='TASK_ASSIGNED')
+        for admin in User.objects.filter(role='ADMIN_HR', is_active=True).exclude(id=request.user.id).exclude(id=task.project.manager.user_id):
+            Notification.objects.create(recipient=admin, sender=request.user,
                 title='Task status updated', message=f'{task.title}: {task.get_status_display()}', notification_type='TASK_ASSIGNED')
         return Response(self.get_serializer(task).data)

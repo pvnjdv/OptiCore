@@ -2,6 +2,27 @@ import React, { useContext, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { BrandingContext } from '../../components/layout/Layout';
 import api from '../../services/api';
+import { Link } from 'react-router-dom';
+
+function AttendanceSettingsPanel() {
+  const [settings, setSettings] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { api.get('/attendance-settings/current/').then(response => setSettings(response.data)).catch(() => toast.error('Could not load attendance settings.')); }, []);
+  const save = async event => {
+    event.preventDefault(); setSaving(true);
+    try {
+      const updated = await api.patch(`/attendance-settings/${settings.id}/`, { standard_work_hours: settings.standard_work_hours, overtime_threshold_hours: settings.overtime_threshold_hours });
+      setSettings(updated); toast.success('Attendance settings saved.');
+    } catch { toast.error('Could not save attendance settings.'); }
+    finally { setSaving(false); }
+  };
+  return <div className="page-content branding-settings mt-6"><h2>Attendance settings</h2><p>Set the workday and overtime thresholds used for attendance records.</p>
+    {settings && <form onSubmit={save}>
+      {[['standard_work_hours', 'Standard work hours'], ['overtime_threshold_hours', 'Overtime starts after (hours)']].map(([name, label]) => <div className="form-group" key={name}><label className="form-label" htmlFor={name}>{label}</label><input className="form-control" id={name} type="number" min="0.01" max="24" step="0.01" required value={settings[name]} onChange={event => setSettings({ ...settings, [name]: event.target.value })} /></div>)}
+      <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save attendance settings'}</button>
+    </form>}
+  </div>;
+}
 
 const Settings = () => {
   const { branding, setBranding } = useContext(BrandingContext);
@@ -58,6 +79,8 @@ const Settings = () => {
           <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
         </form>
       </div>
+      <AttendanceSettingsPanel />
+      <div className="page-content branding-settings mt-6"><h2>Leave settings</h2><p>Manage leave types and yearly allowances from the leave requests page.</p><Link className="btn btn-secondary" to="/hr/leaves">Open leave requests</Link></div>
     </>
   );
 };

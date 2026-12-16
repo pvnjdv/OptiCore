@@ -40,6 +40,8 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         # If user is an employee, only show their own records
         if user.role == 'EMPLOYEE':
             queryset = queryset.filter(employee__user=user)
+        elif user.role == 'MANAGER':
+            queryset = queryset.filter(Q(employee__manager__user=user) | Q(employee__user=user))
         
         return queryset
     
@@ -249,19 +251,20 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         today = date.today()
         
         # Overall statistics
-        total_employees = AttendanceRecord.objects.filter(date=today).count()
-        present = AttendanceRecord.objects.filter(
+        today_records = self.get_queryset().filter(date=today)
+        total_employees = today_records.count()
+        present = today_records.filter(
             date=today, 
             status__in=['PRESENT', 'LATE', 'OVERTIME']
         ).count()
-        clocked_in = AttendanceRecord.objects.filter(
+        clocked_in = today_records.filter(
             date=today,
             clock_in_time__isnull=False,
             clock_out_time__isnull=True
         ).count()
         
         # Recent clock-ins (last 10)
-        recent_clockins = AttendanceRecord.objects.filter(
+        recent_clockins = today_records.filter(
             date=today,
             clock_in_time__isnull=False
         ).select_related('employee__user').order_by('-clock_in_time')[:10]

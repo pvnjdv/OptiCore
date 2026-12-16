@@ -19,12 +19,14 @@ const EmployeeDashboard = () => {
   useEffect(() => {
     if (user) {
       fetchEmployeeDashboardData();
+      const timer = setInterval(() => fetchEmployeeDashboardData(true), 30000);
+      return () => clearInterval(timer);
     }
   }, [user]);
 
-  const fetchEmployeeDashboardData = async () => {
+  const fetchEmployeeDashboardData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(false);
       
       const data = await api.get('/dashboard/employee/');

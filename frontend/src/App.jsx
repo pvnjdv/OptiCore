@@ -28,6 +28,7 @@ import SkillAnalysis from './pages/hr/SkillAnalysis'
 import Reports from './pages/hr/Reports'
 import Settings from './pages/hr/Settings'
 import AdminProfile from './pages/hr/AdminProfile'
+import AdminTasks from './pages/hr/Tasks'
 
 // Employee Pages
 import EmployeeDashboard from './pages/employee/Dashboard'
@@ -163,6 +164,7 @@ function App() {
                 <Routes>
                   <Route path="dashboard" element={<HRDashboard />} />
                   <Route path="employees" element={<Employees />} />
+                  <Route path="tasks" element={<AdminTasks />} />
                   <Route path="performance" element={<HRPerformance />} />
                   <Route path="skill-analysis" element={<SkillAnalysis />} />
                   <Route path="departments" element={<Departments />} />

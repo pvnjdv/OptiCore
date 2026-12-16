@@ -16,6 +16,7 @@ from .serializers import (
 )
 from .nlp_search import parse_nl_query, build_search_filters
 from django.db.models import Q
+from django.db import transaction
 from datetime import date
 from core.permissions import IsHROrAdmin, IsManagerOrAbove, IsOwnerOrHR
 
@@ -105,6 +106,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Employee profile not found'}, status=status.HTTP_404_NOT_FOUND)
     
     @action(detail=True, methods=['post'], permission_classes=[IsHROrAdmin])
+    @transaction.atomic
     def terminate(self, request, pk=None):
         """Terminate an employee"""
         employee = self.get_object()
@@ -117,6 +119,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         employee.status = 'TERMINATED'
         employee.termination_date = termination_date
         employee.save()
+        employee.user.is_active = False
+        employee.user.save(update_fields=['is_active'])
         
         # Create notification
         from apps.notifications.models import Notification
@@ -264,8 +268,10 @@ class EmployeeDocumentViewSet(viewsets.ModelViewSet):
         user = self.request.user
         base_queryset = super().get_queryset()
 
-        if user.role in ['ADMIN_HR', 'MANAGER']:
+        if user.role == 'ADMIN_HR':
             return base_queryset
+        if user.role == 'MANAGER':
+            return base_queryset.filter(Q(employee__manager__user=user) | Q(employee__user=user))
 
         if hasattr(user, 'employee'):
             return base_queryset.filter(employee=user.employee)

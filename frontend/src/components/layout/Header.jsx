@@ -17,7 +17,12 @@ const Header = ({ branding }) => {
       setUnreadCount(result.count ?? result.length);
     } catch { setNotifications([]); setUnreadCount(0); }
   };
-  useEffect(() => { if (user) loadNotifications(); }, [user?.id]);
+  useEffect(() => {
+    if (!user) return undefined;
+    loadNotifications();
+    const timer = setInterval(loadNotifications, 30000);
+    return () => clearInterval(timer);
+  }, [user?.id]);
   const markRead = async id => {
     try { await api.post(`/notifications/${id}/mark_read/`); await loadNotifications(); }
     catch { /* The API client shows the error. */ }

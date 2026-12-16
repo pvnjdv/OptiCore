@@ -37,3 +37,18 @@ class ManagerFlowTests(TestCase):
     def test_manager_cannot_access_other_team(self):
         self.assertEqual(self.client.get(f'/api/v1/employees/{self.outsider.id}/').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/dashboard/manager/').data['team_members'], 1)
+
+    def test_manager_review_is_visible_to_employee_and_admin(self):
+        admin = User.objects.create_user(email='hr@example.com', password='password', role='ADMIN_HR', is_approved=True, approval_status='APPROVED')
+        today = timezone.localdate().isoformat()
+        result = self.client.post('/api/v1/performance/reviews/', {
+            'employee': self.worker.user_id, 'reviewer': self.manager.user_id,
+            'period_start': today, 'period_end': today, 'review_type': 'MANAGER', 'summary': 'Good work',
+        }, format='json')
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(self.client.post(f"/api/v1/performance/reviews/{result.data['id']}/submit/").status_code, 200)
+        self.assertTrue(Notification.objects.filter(recipient=self.worker.user, title='Performance review submitted').exists())
+        self.assertTrue(Notification.objects.filter(recipient=admin, title='Performance review submitted').exists())
+        self.client.force_authenticate(self.worker.user)
+        reviews = self.client.get('/api/v1/performance/reviews/').data['results']
+        self.assertEqual(reviews[0]['summary'], 'Good work')

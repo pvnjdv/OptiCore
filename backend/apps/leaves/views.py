@@ -63,7 +63,14 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         # Automatically set the employee to current user
         try:
             employee = Employee.objects.get(user=self.request.user)
-            serializer.save(employee=employee)
+            leave = serializer.save(employee=employee)
+            from apps.authentication.models import User
+            recipients = set(User.objects.filter(role='ADMIN_HR', is_active=True).values_list('id', flat=True))
+            if employee.manager_id:
+                recipients.add(employee.manager.user_id)
+            recipients.discard(self.request.user.id)
+            Notification.objects.bulk_create([Notification(recipient_id=user_id, sender=self.request.user,
+                title='Leave requested', message=f'{employee.user.get_full_name()} requested leave from {leave.start_date} to {leave.end_date}.', notification_type='LEAVE_REQUEST') for user_id in recipients])
         except Employee.DoesNotExist:
             raise ValidationError("Employee profile not found for current user")
 
