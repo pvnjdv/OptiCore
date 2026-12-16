@@ -52,7 +52,7 @@ const Header = ({ branding }) => {
                 <ChevronDownIcon className="account-chevron" />
               </Menu.Button>
               <Menu.Items className="account-menu-items">
-                <Menu.Item>{({ active }) => <Link className={`account-menu-item${active ? ' active' : ''}`} to={user.role === 'ADMIN_HR' ? '/hr/profile' : '/employee/profile'}><UserCircleIcon />Profile</Link>}</Menu.Item>
+                <Menu.Item>{({ active }) => <Link className={`account-menu-item${active ? ' active' : ''}`} to={user.role === 'ADMIN_HR' ? '/hr/profile' : user.role === 'MANAGER' ? '/manager/profile' : '/employee/profile'}><UserCircleIcon />Profile</Link>}</Menu.Item>
                 {user.role === 'ADMIN_HR' && <Menu.Item>{({ active }) => <Link className={`account-menu-item${active ? ' active' : ''}`} to="/hr/settings"><Cog6ToothIcon />Settings</Link>}</Menu.Item>}
                 <Menu.Item>{({ active }) => <LogoutButton className={`account-menu-item${active ? ' active' : ''}`}><ArrowRightOnRectangleIcon />Log out</LogoutButton>}</Menu.Item>
               </Menu.Items>

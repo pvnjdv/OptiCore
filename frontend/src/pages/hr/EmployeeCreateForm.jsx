@@ -53,10 +53,10 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
   );
 
   return (
-    <div className="employee-create">
+    <div className="employee-create-overlay"><div className="employee-create" role="dialog" aria-modal="true" aria-label="Add employee">
       <div className="employee-create-heading">
         <div><h1>Add employee</h1><p>Enter the employee’s account and employment details.</p></div>
-        <button type="button" className="btn btn-secondary" onClick={onCancel}>Back to employees</button>
+        <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">×</button>
       </div>
       <form className="employee-create-form" onSubmit={submit}>
         {error && <div className="employee-form-error" role="alert">{error}</div>}
@@ -76,11 +76,11 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
           <label className="employee-field"><span>Manager</span><select name="manager" value={form.manager} onChange={update}><option value="">Select manager</option>{managers.map(mgr => <option key={mgr.id} value={mgr.id}>{mgr.user_details?.first_name} {mgr.user_details?.last_name} ({mgr.employee_id})</option>)}</select>{!managers.length && <small>No active managers available.</small>}</label>
           {field('Salary', 'salary', 'number', { required: true, placeholder: 'e.g., 50000', min: '0.01', step: '0.01' })}
           {field('Hire date', 'hire_date', 'date', { required: true })}
-          <label className="employee-field"><span>Temporary password *</span><div className="employee-password"><input type={showPassword ? 'text' : 'password'} name="password" value={form.password} onChange={update} minLength={6} required autoComplete="new-password" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeSlashIcon /> : <EyeIcon />}</button></div><small>Employee sign-in is currently disabled.</small></label>
+          <label className="employee-field"><span>Temporary password *</span><div className="employee-password"><input type={showPassword ? 'text' : 'password'} name="password" value={form.password} onChange={update} minLength={6} required autoComplete="new-password" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeSlashIcon /> : <EyeIcon />}</button></div><small>The employee must change this password on first login.</small></label>
         </div></section>
         <div className="employee-form-actions"><button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button><button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Creating…' : 'Create employee'}</button></div>
       </form>
-    </div>
+    </div></div>
   );
 };
 

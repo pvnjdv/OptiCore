@@ -49,9 +49,9 @@ export default function PerformanceDashboard() {
   return (
     <div className="performance-dashboard">
       {/* Header Section */}
-      <div className="dashboard-header mb-8">
+      <div className="page-header">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">HR Performance Dashboard</h1>
+          <h1 className="page-title">Performance</h1>
           <p className="text-gray-600 mt-2">Employee Performance Scores & Attrition Risk Analysis</p>
         </div>
       </div>

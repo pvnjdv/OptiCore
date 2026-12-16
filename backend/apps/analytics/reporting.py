@@ -1,4 +1,4 @@
-from io import BytesIO
+from io import BytesIO, StringIO
 import csv
 import pandas as pd
 from django.utils import timezone
@@ -28,8 +28,8 @@ def build_attendance_rows(queryset):
     for record in queryset:
         work_hours = None
         overtime = 0
-        if record.check_in and record.check_out:
-            duration = record.check_out - record.check_in
+        if record.clock_in_time and record.clock_out_time:
+            duration = record.clock_out_time - record.clock_in_time
             work_hours = duration.total_seconds() / 3600
             if work_hours > 9:
                 overtime = work_hours - 9
@@ -39,8 +39,8 @@ def build_attendance_rows(queryset):
             'Employee': f"{record.employee.user.first_name} {record.employee.user.last_name}",
             'Department': record.employee.department.name if record.employee.department else '',
             'Status': record.status,
-            'Check In': record.check_in,
-            'Check Out': record.check_out,
+            'Check In': record.clock_in_time,
+            'Check Out': record.clock_out_time,
             'Work Hours': f"{work_hours:.2f}" if work_hours else '',
             'Overtime': f"{overtime:.2f}" if overtime > 0 else ''
         })
@@ -48,19 +48,16 @@ def build_attendance_rows(queryset):
 
 
 def rows_to_csv(rows):
-    buffer = BytesIO()
+    buffer = StringIO(newline='')
     if not rows:
-        buffer.write(b'')
-        buffer.seek(0)
-        return buffer
+        return BytesIO()
 
     fieldnames = list(rows[0].keys())
     writer = csv.DictWriter(buffer, fieldnames=fieldnames)
     writer.writeheader()
     for row in rows:
         writer.writerow(row)
-    buffer.seek(0)
-    return buffer
+    return BytesIO(buffer.getvalue().encode('utf-8'))
 
 
 def rows_to_excel(rows):

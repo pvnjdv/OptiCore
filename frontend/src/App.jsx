@@ -9,6 +9,7 @@ import Layout from './components/layout/Layout'
 
 // Authentication Pages
 import Login from './pages/auth/Login'
+import ChangePassword from './pages/auth/ChangePassword'
 
 // HR Pages
 import HRDashboard from './pages/hr/Dashboard'
@@ -22,8 +23,7 @@ import Departments from './pages/hr/Departments'
 import Leaves from './pages/hr/Leaves'
 import Payroll from './pages/hr/Payroll'
 import SkillAnalysis from './pages/hr/SkillAnalysis'
-import ScheduledReports from './pages/hr/ScheduledReports'
-import CustomReports from './pages/hr/CustomReports'
+import Reports from './pages/hr/Reports'
 import Settings from './pages/hr/Settings'
 import AdminProfile from './pages/hr/AdminProfile'
 
@@ -118,6 +118,7 @@ function App() {
             )
           }
         />
+        <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
 
         {/* Protected Routes */}
         <Route
@@ -163,10 +164,10 @@ function App() {
                   <Route path="skill-analysis" element={<SkillAnalysis />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leaves" element={<Leaves />} />
-                  <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="payroll" element={<Payroll />} />
-                  <Route path="scheduled-reports" element={<ScheduledReports />} />
-                  <Route path="custom-reports" element={<CustomReports />} />
+                  <Route path="reports" element={<Reports />} />
+                  <Route path="scheduled-reports" element={<Navigate to="/hr/reports" replace />} />
+                  <Route path="custom-reports" element={<Navigate to="/hr/reports" replace />} />
                   <Route path="settings" element={<Settings />} />
                   <Route path="profile" element={<AdminProfile />} />
                 </Routes>
@@ -182,6 +183,7 @@ function App() {
                 <Routes>
                   <Route path="dashboard" element={<ManagerDashboard />} />
                   <Route path="performance" element={<ManagerPerformance />} />
+                  <Route path="profile" element={<Profile />} />
                   <Route path="employees" element={<Employees />} />
                   <Route path="leaves" element={<Leaves />} />
                 </Routes>

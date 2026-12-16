@@ -26,13 +26,12 @@ const Sidebar = ({ collapsed, onToggle }) => {
     if (user?.role === 'ADMIN_HR') {
       return [
         { path: '/hr/dashboard', label: 'HR Dashboard', icon: ChartBarIcon },
+        { path: '/hr/performance', label: 'Performance', icon: BeakerIcon },
         { path: '/hr/employees', label: 'Employees', icon: UsersIcon },
         { path: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
         { path: '/hr/leaves', label: 'Leave Requests', icon: DocumentTextIcon },
         { path: '/hr/payroll', label: 'Payroll', icon: CurrencyDollarIcon },
-        { path: '/hr/performance', label: 'Performance', icon: BeakerIcon },
-        { path: '/hr/scheduled-reports', label: 'Scheduled Reports', icon: ClipboardDocumentListIcon },
-        { path: '/hr/custom-reports', label: 'Custom Reports', icon: DocumentTextIcon },
+        { path: '/hr/reports', label: 'Reports', icon: ClipboardDocumentListIcon },
       ];
     } else if (user?.role === 'MANAGER') {
       return [

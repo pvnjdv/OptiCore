@@ -33,7 +33,7 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = LeaveRequest
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at', 'processed_on', 'employee')
+        read_only_fields = ('created_at', 'updated_at', 'processed_on', 'employee', 'status', 'approved_by', 'rejection_reason')
 
 class ResignationRequestSerializer(serializers.ModelSerializer):
     employee_name = serializers.CharField(source='employee.user.get_full_name', read_only=True)
@@ -41,4 +41,4 @@ class ResignationRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = ResignationRequest
         fields = '__all__'
-        read_only_fields = ('created_at', 'updated_at')
+        read_only_fields = ('created_at', 'updated_at', 'employee', 'status', 'approved_by', 'rejection_reason', 'processed_on')

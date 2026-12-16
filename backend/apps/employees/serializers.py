@@ -112,6 +112,7 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
             password=user_data['password'],
             role=user_data.get('role', 'EMPLOYEE'),
             phone=user_data.get('phone'),
+            must_change_password=True,
             is_approved=True,  # Auto-approve HR-created employees
             approval_status='APPROVED'
         )

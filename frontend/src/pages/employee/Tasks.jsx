@@ -1,54 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import api from '../../services/api';
 
-const Tasks = () => {
-  return (
-    <div>
-      <div className="page-header">
-        <h1 className="page-title">My Tasks</h1>
-      </div>
-      <div className="page-content">
-        <div className="card">
-          <div className="card-header">Assigned Tasks</div>
-          <div className="card-body">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Project</th>
-                  <th>Priority</th>
-                  <th>Due Date</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Implement user authentication</td>
-                  <td>HRMS Project</td>
-                  <td><span style={{ color: '#e74c3c', fontWeight: 'bold' }}>High</span></td>
-                  <td>2025-01-05</td>
-                  <td><span style={{ color: '#f39c12', fontWeight: 'bold' }}>In Progress</span></td>
-                  <td>
-                    <button className="btn btn-success">Mark Complete</button>
-                  </td>
-                </tr>
-                <tr>
-                  <td>Fix UI bugs</td>
-                  <td>HRMS Project</td>
-                  <td><span style={{ color: '#f39c12', fontWeight: 'bold' }}>Medium</span></td>
-                  <td>2025-01-08</td>
-                  <td><span style={{ color: '#7f8c8d', fontWeight: 'bold' }}>Pending</span></td>
-                  <td>
-                    <button className="btn btn-primary">Start Task</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default Tasks;
+export default function Tasks() {
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    api.get('/tasks/').then(data => setTasks(data.results || data)).catch(() => setError(true)).finally(() => setLoading(false));
+  }, []);
+  return <div><div className="page-header"><h1 className="page-title">My Tasks</h1></div><div className="page-content">
+    {loading ? <p>Loading tasks…</p> : error ? <p>Could not load tasks.</p> : !tasks.length ? <p>No tasks assigned.</p> :
+      <table className="table"><thead><tr><th>Task</th><th>Project</th><th>Priority</th><th>Due date</th><th>Status</th></tr></thead>
+        <tbody>{tasks.map(task => <tr key={task.id}><td>{task.title}</td><td>{task.project_name}</td><td>{task.priority}</td><td>{task.due_date || '—'}</td><td>{task.status.replaceAll('_', ' ')}</td></tr>)}</tbody>
+      </table>}
+  </div></div>;
+}

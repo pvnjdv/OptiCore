@@ -19,12 +19,12 @@ from apps.projects.models import Project, Task
 import csv
 import json
 from datetime import datetime, timedelta
-from core.permissions import HasRolePermission
+from core.permissions import HasRolePermission, IsHROrAdmin
 import pandas as pd
 from io import BytesIO
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, HasRolePermission])
+@permission_classes([IsAuthenticated, HasRolePermission, IsHROrAdmin])
 def get_dashboard_analytics(request):
     """Get analytics data for dashboard charts"""
     user = request.user
@@ -48,7 +48,7 @@ def get_dashboard_analytics(request):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated, HasRolePermission])
+@permission_classes([IsAuthenticated, HasRolePermission, IsHROrAdmin])
 def generate_custom_report(request):
     """Generate a custom report based on request parameters."""
     user = request.user
@@ -91,7 +91,7 @@ def generate_custom_report(request):
 
 class ScheduledReportViewSet(viewsets.ModelViewSet):
     serializer_class = ScheduledReportSerializer
-    permission_classes = [IsAuthenticated, HasRolePermission]
+    permission_classes = [IsAuthenticated, HasRolePermission, IsHROrAdmin]
 
     def get_queryset(self):
         user = self.request.user
@@ -249,7 +249,7 @@ def get_department_distribution(user, permissions):
     return list(distribution)
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, HasRolePermission])
+@permission_classes([IsAuthenticated, HasRolePermission, IsHROrAdmin])
 def export_employee_data(request):
     """Export employee data to CSV/Excel"""
     user = request.user
@@ -336,7 +336,7 @@ def export_employee_excel(employees):
     return response
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, HasRolePermission])
+@permission_classes([IsAuthenticated, HasRolePermission, IsHROrAdmin])
 def export_attendance_data(request):
     """Export attendance data with analytics"""
     user = request.user

@@ -8,7 +8,8 @@ from django.utils.decorators import method_decorator
 from django.conf import settings
 from django.utils.crypto import constant_time_compare
 from .models import User
-from .token_auth import credential_fingerprint
+from .token_auth import issue_tokens
+from core.permissions import IsHROrAdmin
 from .serializers import (
     UserSerializer,
     PasswordChangeSerializer
@@ -27,25 +28,24 @@ class AuthViewSet(viewsets.GenericViewSet):
         """User login"""
         email = request.data.get('email', '')
         password = request.data.get('password', '')
-        if (not isinstance(email, str) or not isinstance(password, str)
-                or not settings.ADMIN_EMAIL or not settings.ADMIN_PASSWORD
-                or not constant_time_compare(email.strip().lower(), settings.ADMIN_EMAIL)
-                or not constant_time_compare(password, settings.ADMIN_PASSWORD)):
+        if not isinstance(email, str) or not isinstance(password, str) or not email.strip() or not password:
             return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
-
-        user, created = User.objects.get_or_create(
-            email=settings.ADMIN_EMAIL,
-            defaults={'first_name': 'Admin',
-                      'role': 'ADMIN_HR', 'is_approved': True, 'approval_status': 'APPROVED'},
-        )
-        if not created and (user.role != 'ADMIN_HR' or not user.can_login):
-            return Response({'detail': 'Configured admin account is not active and approved.'}, status=status.HTTP_403_FORBIDDEN)
-        if created:
-            user.set_unusable_password()
-            user.save(update_fields=['password'])
-        refresh = RefreshToken.for_user(user)
-        refresh['admin_credentials'] = credential_fingerprint()
-        return Response({'user': UserSerializer(user).data, 'refresh': str(refresh), 'access': str(refresh.access_token)})
+        email = email.strip().lower()
+        if settings.ADMIN_EMAIL and email == settings.ADMIN_EMAIL:
+            if not settings.ADMIN_PASSWORD or not constant_time_compare(password, settings.ADMIN_PASSWORD):
+                return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
+            user, created = User.objects.get_or_create(email=settings.ADMIN_EMAIL, defaults={
+                'first_name': 'Admin', 'role': 'ADMIN_HR', 'is_approved': True, 'approval_status': 'APPROVED'})
+            if created:
+                user.set_unusable_password()
+                user.save(update_fields=['password'])
+            if user.role != 'ADMIN_HR' or not user.can_login:
+                return Response({'detail': 'Configured admin account is not active and approved.'}, status=status.HTTP_403_FORBIDDEN)
+        else:
+            user = User.objects.filter(email__iexact=email).first()
+            if not user or not user.can_login or not user.check_password(password):
+                return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response({'user': UserSerializer(user).data, **issue_tokens(user)})
     
     @action(detail=False, methods=['post'])
     def logout(self, request):
@@ -80,9 +80,12 @@ class AuthViewSet(viewsets.GenericViewSet):
         serializer = PasswordChangeSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             user = request.user
+            if user.email.lower() == settings.ADMIN_EMAIL:
+                return Response({'detail': 'The admin password is configured in the environment.'}, status=status.HTTP_403_FORBIDDEN)
             user.set_password(serializer.validated_data['new_password'])
-            user.save()
-            return Response({'message': 'Password changed successfully'})
+            user.must_change_password = False
+            user.save(update_fields=['password', 'must_change_password'])
+            return Response({'user': UserSerializer(user).data, **issue_tokens(user)})
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -90,4 +93,4 @@ class UserViewSet(viewsets.ModelViewSet):
     """User management viewset (HR/Admin only)"""
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [IsHROrAdmin]

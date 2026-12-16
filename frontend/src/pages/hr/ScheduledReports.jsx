@@ -28,7 +28,7 @@ const DAYS_OF_WEEK = [
   { value: 6, label: 'Sunday' },
 ];
 
-const ScheduledReports = () => {
+const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = () => {} }) => {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +75,7 @@ const ScheduledReports = () => {
       };
       await api.post('analytics/scheduled-reports/', payload);
       toast.success('Scheduled report created');
+      onCloseForm();
       setForm((prev) => ({
         ...prev,
         name: '',
@@ -117,13 +118,13 @@ const ScheduledReports = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
+        {!embedded && <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Scheduled Reports</h1>
           <p className="mt-2 text-gray-600">Create automated HR reports and run them on a schedule.</p>
-        </div>
+        </div>}
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Create new schedule</h2>
+        {(!embedded || showForm) && <div className={embedded ? 'modal-overlay' : ''}><div className={embedded ? 'modal-content' : 'bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8'} role={embedded ? 'dialog' : undefined} aria-modal={embedded || undefined} aria-label="Create schedule">
+          <div className="modal-header"><h2 className="text-lg font-semibold text-gray-900">Create new schedule</h2>{embedded && <button type="button" className="modal-close" onClick={onCloseForm} aria-label="Close">×</button>}</div>
           <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
@@ -228,7 +229,7 @@ const ScheduledReports = () => {
               </button>
             </div>
           </form>
-        </div>
+        </div></div>}
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center justify-between mb-4">

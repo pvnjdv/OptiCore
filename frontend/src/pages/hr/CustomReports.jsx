@@ -12,7 +12,7 @@ const FILE_FORMATS = [
   { value: 'excel', label: 'Excel (.xlsx)' },
 ];
 
-const CustomReports = () => {
+const CustomReports = ({ embedded = false }) => {
   const [form, setForm] = useState({
     report_type: 'employees',
     file_format: 'csv',
@@ -68,10 +68,10 @@ const CustomReports = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
+        {!embedded && <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Custom Reports</h1>
           <p className="mt-2 text-gray-600">Build and download one-off HR reports.</p>
-        </div>
+        </div>}
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <form onSubmit={handleGenerate} className="grid grid-cols-1 md:grid-cols-2 gap-4">

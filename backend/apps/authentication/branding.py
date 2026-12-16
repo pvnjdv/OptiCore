@@ -2,6 +2,7 @@ from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser, JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
 
 from core.permissions import IsHROrAdmin
 from .models import WebsiteSettings
@@ -21,6 +22,9 @@ class WebsiteSettingsSerializer(serializers.ModelSerializer):
 class WebsiteSettingsView(APIView):
     permission_classes = [IsHROrAdmin]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.request.method == 'GET' else [IsHROrAdmin()]
 
     def get(self, request):
         settings = WebsiteSettings.objects.filter(pk=1).first()

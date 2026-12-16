@@ -14,11 +14,11 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'full_name', 'role',
-            'phone', 'is_active', 'date_joined', 'is_approved', 'approval_status', 
+            'phone', 'is_active', 'date_joined', 'is_approved', 'approval_status', 'must_change_password',
             'approved_by', 'approved_by_name', 'approved_at', 'rejection_reason'
         ]
         read_only_fields = [
-            'id', 'email', 'role', 'date_joined', 'is_approved', 'approval_status',
+            'id', 'email', 'role', 'date_joined', 'is_approved', 'approval_status', 'must_change_password',
             'approved_by', 'approved_at', 'rejection_reason'
         ]
     

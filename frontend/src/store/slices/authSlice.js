@@ -92,10 +92,13 @@ export const changePassword = createAsyncThunk(
   'auth/changePassword',
   async (passwordData, { rejectWithValue }) => {
     try {
-      await authService.changePassword(passwordData)
-      return true
+      const response = await authService.changePassword(passwordData)
+      localStorage.setItem('token', response.access)
+      localStorage.setItem('refreshToken', response.refresh)
+      return response
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Password change failed')
+      const detail = error.response?.data
+      return rejectWithValue(detail ? Object.values(detail).flat().join(' ') : 'Password change failed')
     }
   }
 )
@@ -183,6 +186,11 @@ const authSlice = createSlice({
         state.error = action.payload
       })
       // Change password
+      .addCase(changePassword.fulfilled, (state, action) => {
+        state.user = action.payload.user
+        state.token = action.payload.access
+        state.error = null
+      })
       .addCase(changePassword.rejected, (state, action) => {
         state.error = action.payload
       })

@@ -207,12 +207,6 @@ const Employees = () => {
     setShowDocsModal(true);
   };
 
-  if (showAddModal) {
-    return <EmployeeCreateForm departments={departments} managers={managers}
-      onCancel={() => setShowAddModal(false)}
-      onSuccess={() => { setShowAddModal(false); fetchEmployees(); fetchManagers(); }} />;
-  }
-
   if (loading) {
     return (
       <div>
@@ -238,9 +232,12 @@ const Employees = () => {
     <div>
       <div className="page-header">
         <h1 className="page-title">Employee Management</h1>
+        <div className="admin-page-actions">
+        <button className="btn btn-secondary" onClick={fetchEmployees}>Refresh</button>
         <button className="btn btn-primary" onClick={handleAddEmployee}>
           Add New Employee
         </button>
+        </div>
       </div>
       <div className="page-content">
         <div className="card">
@@ -255,13 +252,6 @@ const Employees = () => {
                 />
                 Show Terminated
               </label>
-              <button 
-                onClick={fetchEmployees} 
-                className="btn btn-secondary" 
-                style={{ fontSize: '0.9rem' }}
-              >
-                🔄 Refresh
-              </button>
             </div>
           </div>
           <div className="card-body">
@@ -367,6 +357,9 @@ const Employees = () => {
       </div>
 
 
+      {showAddModal && <EmployeeCreateForm departments={departments} managers={managers}
+        onCancel={() => setShowAddModal(false)}
+        onSuccess={() => { setShowAddModal(false); fetchEmployees(); fetchManagers(); }} />}
       {showDocsModal && (
         <EmployeeDocumentsModal
           isOpen={showDocsModal}

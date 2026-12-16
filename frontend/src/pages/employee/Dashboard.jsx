@@ -25,59 +25,21 @@ const EmployeeDashboard = () => {
     try {
       setLoading(true);
       
-      // Fetch employee-specific data
-      const [
-        tasksResponse,
-        leavesResponse,
-        attendanceResponse,
-        notificationsResponse
-      ] = await Promise.all([
-        api.get('/tasks/').catch(() => ({ data: [] })),
-        api.get('/leave-requests/').catch(() => ({ data: [] })),
-        api.get('/attendance/').catch(() => ({ data: [] })),
-        api.get('/notifications/').catch(() => ({ data: [] }))
+      const [tasksResponse, balanceResponse, attendanceResponse, notificationsResponse] = await Promise.all([
+        api.get('/tasks/'), api.get('/leaves/leave-requests/balance/'),
+        api.get('/attendance/stats/'), api.get('/notifications/'),
       ]);
-
-      // Calculate employee metrics
-      const allTasks = tasksResponse.data || [];
-      const myTasks = allTasks.filter(task => task.assigned_to === user?.id || task.assignee === user?.id);
-      const pendingTasks = myTasks.filter(task => task.status === 'PENDING' || task.status === 'IN_PROGRESS' || !task.status);
-      const completedTasks = myTasks.filter(task => task.status === 'COMPLETED');
-      
-      const myLeaves = leavesResponse.data?.filter(leave => leave.employee === user?.id || leave.user === user?.id) || [];
-      const approvedLeaves = myLeaves.filter(leave => leave.status === 'APPROVED');
-      const totalLeaveDays = approvedLeaves.reduce((sum, leave) => {
-        if (leave.start_date && leave.end_date) {
-          const start = new Date(leave.start_date);
-          const end = new Date(leave.end_date);
-          const diffTime = Math.abs(end - start);
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-          return sum + diffDays;
-        }
-        return sum + (leave.days || 0);
-      }, 0);
-      
-      // Calculate working days this month (rough estimate)
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = now.getMonth();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const workingDaysThisMonth = Math.floor(daysInMonth * 0.71); // Rough estimate excluding weekends
-      
-      const myNotifications = notificationsResponse.data?.filter(notif => 
-        notif.recipient === user?.id || notif.user === user?.id
-      ) || [];
-      const unreadNotifications = myNotifications.filter(notif => !notif.read || notif.is_read === false);
-
+      const tasks = tasksResponse.results || tasksResponse;
+      const notifications = notificationsResponse.results || notificationsResponse;
       setDashboardData({
         myTasks: {
-          total: myTasks.length,
-          pending: pendingTasks.length,
-          completed: completedTasks.length
+          total: tasksResponse.count ?? tasks.length,
+          pending: tasks.filter(task => task.status === 'TODO' || task.status === 'IN_PROGRESS').length,
+          completed: tasks.filter(task => task.status === 'COMPLETED').length,
         },
-        leaveBalance: Math.max(0, 25 - totalLeaveDays), // Assuming 25 days annual leave
-        workingDaysThisMonth,
-        notifications: unreadNotifications.length
+        leaveBalance: balanceResponse.remaining,
+        workingDaysThisMonth: attendanceResponse.data?.present_days ?? 0,
+        notifications: notifications.filter(item => !item.is_read).length,
       });
       
     } catch (err) {

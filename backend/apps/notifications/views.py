@@ -14,3 +14,12 @@ class NotificationViewSet(viewsets.ModelViewSet):
     search_fields = ['title', 'message']
     ordering_fields = ['created_at', 'is_read']
     ordering = ['-created_at']
+
+    def get_queryset(self):
+        return super().get_queryset().filter(recipient=self.request.user)
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve'):
+            return [permissions.IsAuthenticated()]
+        from core.permissions import IsHROrAdmin
+        return [IsHROrAdmin()]

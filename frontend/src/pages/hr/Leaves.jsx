@@ -112,14 +112,12 @@ const Leaves = () => {
     <div>
       <div className="page-header">
         <h1 className="page-title">Leave Management</h1>
+        <button className="btn btn-primary" onClick={fetchLeaveRequests}>Refresh</button>
       </div>
       <div className="page-content">
         <div className="card">
           <div className="card-header d-flex justify-content-between align-items-center">
             <span>Pending Leave Requests</span>
-            <button className="btn btn-primary btn-sm" onClick={fetchLeaveRequests}>
-              <i className="fas fa-sync-alt"></i> Refresh
-            </button>
           </div>
           <div className="card-body">
             {leaveRequests.length === 0 ? (

@@ -25,6 +25,12 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
     search_fields = ['employee__user__first_name', 'employee__user__last_name', 'employee__employee_id']
     ordering_fields = ['date', 'clock_in_time', 'clock_out_time', 'total_hours']
     ordering = ['-date', '-clock_in_time']
+
+    def get_permissions(self):
+        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+            from core.permissions import IsHROrAdmin
+            return [IsHROrAdmin()]
+        return [permissions.IsAuthenticated()]
     
     def get_queryset(self):
         """Filter queryset based on user permissions"""
@@ -32,8 +38,8 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         
         # If user is an employee, only show their own records
-        if hasattr(user, 'employee') and user.role == 'EMPLOYEE':
-            queryset = queryset.filter(employee=user.employee)
+        if user.role == 'EMPLOYEE':
+            queryset = queryset.filter(employee__user=user)
         
         return queryset
     
@@ -125,7 +131,7 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         
         try:
             today = date.today()
-            attendance = AttendanceRecord.objects.get(
+            attendance = self.get_queryset().get(
                 employee_id=employee_id,
                 date=today
             )
@@ -285,8 +291,8 @@ class AttendanceSettingsViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         """Only HR admin can modify settings"""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            self.permission_classes = [permissions.IsAuthenticated]
-            # Add custom permission check for HR admin
+            from core.permissions import IsHROrAdmin
+            self.permission_classes = [IsHROrAdmin]
         return super().get_permissions()
     
     @action(detail=False, methods=['get'])

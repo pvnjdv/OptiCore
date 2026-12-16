@@ -19,6 +19,10 @@ class LeaveTypeViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name']
     ordering = ['name']
 
+    def get_permissions(self):
+        from core.permissions import IsHROrAdmin
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
+
 class LeaveRequestViewSet(viewsets.ModelViewSet):
     queryset = LeaveRequest.objects.all()
     serializer_class = LeaveRequestSerializer
@@ -72,7 +76,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             used_days = LeaveRequest.objects.filter(
                 employee=employee,
                 status='APPROVED',
-                start_date__year=2025
+                start_date__year=timezone.now().year
             ).aggregate(total=Sum('days_requested'))['total'] or 0
             
             # Get total allowed days (assuming 25 for now)
@@ -128,13 +132,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
                 )
             
             # Get approver employee
-            try:
-                approver = Employee.objects.get(user=request.user)
-            except Employee.DoesNotExist:
-                return Response(
-                    {'error': 'Approver employee profile not found'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            approver = Employee.objects.filter(user=request.user).first()
             
             # Approve the leave request
             leave_request.status = 'APPROVED'
@@ -194,13 +192,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             rejection_reason = request.data.get('rejection_reason', 'No reason provided')
             
             # Get approver employee
-            try:
-                approver = Employee.objects.get(user=request.user)
-            except Employee.DoesNotExist:
-                return Response(
-                    {'error': 'Approver employee profile not found'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            approver = Employee.objects.filter(user=request.user).first()
             
             # Reject the leave request
             leave_request.status = 'REJECTED'
@@ -230,3 +222,15 @@ class ResignationRequestViewSet(viewsets.ModelViewSet):
     search_fields = ['employee__user__first_name', 'employee__user__last_name']
     ordering_fields = ['resignation_date', 'last_working_day', 'created_at']
     ordering = ['-created_at']
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.role == 'EMPLOYEE':
+            return queryset.filter(employee__user=self.request.user)
+        return queryset
+
+    def perform_create(self, serializer):
+        employee = Employee.objects.filter(user=self.request.user).first()
+        if not employee:
+            raise ValidationError('Employee profile not found for current user')
+        serializer.save(employee=employee)

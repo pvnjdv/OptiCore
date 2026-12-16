@@ -4,6 +4,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from .models import Project, Task
 from .serializers import ProjectSerializer, TaskSerializer
+from core.permissions import IsManagerOrAbove
 
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
@@ -15,6 +16,15 @@ class ProjectViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name', 'start_date', 'end_date']
     ordering = ['-start_date']
 
+    def get_permissions(self):
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsManagerOrAbove()]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.role == 'EMPLOYEE':
+            return queryset.filter(members__user=self.request.user).distinct()
+        return queryset
+
 class TaskViewSet(viewsets.ModelViewSet):
     queryset = Task.objects.all()
     serializer_class = TaskSerializer
@@ -24,3 +34,12 @@ class TaskViewSet(viewsets.ModelViewSet):
     search_fields = ['title', 'description']
     ordering_fields = ['title', 'due_date', 'priority']
     ordering = ['-due_date']
+
+    def get_permissions(self):
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsManagerOrAbove()]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.role == 'EMPLOYEE':
+            return queryset.filter(assigned_to__user=self.request.user)
+        return queryset

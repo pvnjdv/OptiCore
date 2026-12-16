@@ -79,7 +79,10 @@ A comprehensive HR Management System built with Django REST Framework backend an
 
 #### Configure the temporary admin login:
 - Copy `backend/.env.example` to `backend/.env` if needed.
-- Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`. Only these credentials can sign in to the application; the admin user is created on first login.
+- Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`. The admin user is created on first login. Employees created by an admin can sign in with their email and temporary password and must choose a new password before continuing.
+
+#### Scheduled reports
+- Run `python manage.py run_scheduled_reports` from `backend/` with an external scheduler to process due reports.
 
 #### Start the Django development server:
 - python manage.py runserver

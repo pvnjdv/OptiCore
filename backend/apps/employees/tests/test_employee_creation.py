@@ -30,3 +30,36 @@ class EmployeeCreationTests(TestCase):
         response = self.client.post('/api/v1/employees/', self.payload, format='json')
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Employee.objects.filter(employee_id='EMP001').exists())
+
+    def test_employee_must_change_temporary_password(self):
+        self.assertEqual(self.client.post('/api/v1/employees/', self.payload, format='json').status_code, 201)
+        self.client.credentials()
+        login = self.client.post('/api/v1/auth/login/', {'email': 'employee@example.com', 'password': 'secure-password'}, format='json')
+        self.assertEqual(login.status_code, 200)
+        self.assertTrue(login.data['user']['must_change_password'])
+        old_access = login.data['access']
+        old_refresh = login.data['refresh']
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + old_access)
+        self.assertEqual(self.client.get('/api/v1/tasks/').status_code, 403)
+        changed = self.client.post('/api/v1/auth/change_password/', {
+            'old_password': 'secure-password', 'new_password': 'NewStrongPassword!42', 'new_password_confirm': 'NewStrongPassword!42',
+        }, format='json')
+        self.assertEqual(changed.status_code, 200, changed.data)
+        self.assertFalse(changed.data['user']['must_change_password'])
+        self.assertEqual(self.client.get('/api/v1/auth/me/').status_code, 401)
+        self.client.credentials()
+        self.assertEqual(self.client.post('/api/v1/auth/token/refresh/', {'refresh': old_refresh}).status_code, 401)
+        self.assertEqual(self.client.post('/api/v1/auth/login/', {'email': 'employee@example.com', 'password': 'secure-password'}).status_code, 401)
+        login = self.client.post('/api/v1/auth/login/', {'email': 'employee@example.com', 'password': 'NewStrongPassword!42'})
+        self.assertEqual(login.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['access'])
+        self.assertEqual(self.client.get('/api/v1/users/').status_code, 403)
+        self.assertEqual(self.client.get('/api/v1/analytics/dashboard/').status_code, 403)
+        self.assertEqual(self.client.post('/api/v1/payroll/payroll-runs/', {'year': 2026, 'month': 12}).status_code, 403)
+        self.assertEqual(self.client.post('/api/v1/employees/nlp_search/', {'query': 'all employees'}).status_code, 403)
+
+    def test_admin_can_create_department_with_name_and_description(self):
+        response = self.client.post('/api/v1/departments/', {'name': 'Engineering', 'description': 'Product development'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['name'], 'Engineering')
+        self.assertIsNone(response.data['head'])

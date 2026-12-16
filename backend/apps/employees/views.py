@@ -49,14 +49,20 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     search_fields = ['user__first_name', 'user__last_name', 'user__email', 'employee_id', 'position']
     ordering_fields = ['employee_id', 'user__first_name', 'hire_date']
     ordering = ['employee_id']
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.role == 'EMPLOYEE':
+            return queryset.filter(user=self.request.user)
+        return queryset
     
     def get_permissions(self):
         """Set permissions based on action"""
-        if self.action in ['create', 'destroy']:
+        if self.action in ['create', 'destroy', 'terminate']:
             permission_classes = [IsHROrAdmin]
         elif self.action in ['update', 'partial_update']:
             permission_classes = [IsHROrAdmin]
-        elif self.action in ['list']:
+        elif self.action in ['list', 'nlp_search', 'subordinates']:
             # HR and Managers can view all employees
             permission_classes = [IsManagerOrAbove]
         else:
