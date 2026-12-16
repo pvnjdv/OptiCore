@@ -1,6 +1,8 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { BellIcon } from '@heroicons/react/24/outline';
+import { Link } from 'react-router-dom';
+import { Menu } from '@headlessui/react';
+import { BellIcon, UserCircleIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import LogoutButton from '../auth/LogoutButton';
 
 const Header = ({ branding }) => {
@@ -34,8 +36,8 @@ const Header = ({ branding }) => {
                 <span className="notification-badge">3</span>
               </button>
 
-              {/* User Profile Section */}
-              <div className="user-profile-section">
+              <Menu as="div" className="account-menu">
+              <Menu.Button className="user-profile-section account-trigger" aria-label="Account menu">
                 <div className="user-avatar-circle">
                   {getInitials(user.first_name, user.last_name)}
                 </div>
@@ -47,11 +49,14 @@ const Header = ({ branding }) => {
                     {getRoleDisplay(user.role)}
                   </div>
                 </div>
-              </div>
-
-              <LogoutButton className="logout-btn-header">
-                Logout
-              </LogoutButton>
+                <ChevronDownIcon className="account-chevron" />
+              </Menu.Button>
+              <Menu.Items className="account-menu-items">
+                <Menu.Item>{({ active }) => <Link className={`account-menu-item${active ? ' active' : ''}`} to={user.role === 'ADMIN_HR' ? '/hr/profile' : '/employee/profile'}><UserCircleIcon />Profile</Link>}</Menu.Item>
+                {user.role === 'ADMIN_HR' && <Menu.Item>{({ active }) => <Link className={`account-menu-item${active ? ' active' : ''}`} to="/hr/settings"><Cog6ToothIcon />Settings</Link>}</Menu.Item>}
+                <Menu.Item>{({ active }) => <LogoutButton className={`account-menu-item${active ? ' active' : ''}`}><ArrowRightOnRectangleIcon />Log out</LogoutButton>}</Menu.Item>
+              </Menu.Items>
+              </Menu>
             </>
           )}
         </div>

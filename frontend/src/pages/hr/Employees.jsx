@@ -991,7 +991,7 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess, departments, managers })
                 padding: '0.75rem 1.5rem',
                 border: 'none',
                 borderRadius: '4px',
-                background: saving ? '#ccc' : '#007bff',
+                background: saving ? '#a5b4fc' : '#4f46e5',
                 color: 'white',
                 cursor: saving ? 'not-allowed' : 'pointer'
               }}

@@ -67,12 +67,6 @@ const Sidebar = ({ collapsed, onToggle }) => {
 
   return (
     <aside className="sidebar" aria-label="Main navigation">
-      <button className="sidebar-toggle" type="button" onClick={onToggle}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
-        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-        {collapsed ? <ChevronDoubleRightIcon /> : <ChevronDoubleLeftIcon />}
-        {!collapsed && <span>Collapse sidebar</span>}
-      </button>
       <nav className="sidebar-nav">
         <ul className="nav-menu">
           {menuItems.map((item) => {
@@ -98,6 +92,11 @@ const Sidebar = ({ collapsed, onToggle }) => {
           </Link>
         </div>
       )}
+      <button className="sidebar-toggle" type="button" onClick={onToggle}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+        {collapsed ? <ChevronDoubleRightIcon /> : <ChevronDoubleLeftIcon />}
+      </button>
     </aside>
   );
 };
