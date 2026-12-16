@@ -5,6 +5,7 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.views import TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from .token_auth import AdminJWTAuthentication
+from .branding import WebsiteSettingsView
 
 
 class AdminTokenRefreshSerializer(TokenRefreshSerializer):
@@ -27,6 +28,7 @@ router.register(r'auth', AuthViewSet, basename='auth')
 router.register(r'users', UserViewSet)
 
 urlpatterns = [
+    path('website-settings/', WebsiteSettingsView.as_view(), name='website-settings'),
     path('auth/token/refresh/', AdminTokenRefreshView.as_view(), name='token-refresh'),
     path('', include(router.urls)),
     path('dashboard/summary/', DashboardSummaryAPIView.as_view(), name='dashboard-summary'),

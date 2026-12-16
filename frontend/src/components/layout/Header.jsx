@@ -1,9 +1,9 @@
 import React from 'react';
 import { useSelector } from 'react-redux';
-import { BellIcon, Cog6ToothIcon } from '@heroicons/react/24/outline';
+import { BellIcon } from '@heroicons/react/24/outline';
 import LogoutButton from '../auth/LogoutButton';
 
-const Header = () => {
+const Header = ({ branding }) => {
   const { user } = useSelector((state) => state.auth);
 
   const getInitials = (firstName, lastName) => {
@@ -22,7 +22,8 @@ const Header = () => {
     <header className="header">
       <div className="header-content">
         <div className="header-left">
-          <h1 className="logo">HRMS</h1>
+          {branding.logo && <img className="header-logo-image" src={branding.logo} alt="" />}
+          <h1 className="logo">{branding.name}</h1>
         </div>
         <div className="header-right">
           {user && (
@@ -31,11 +32,6 @@ const Header = () => {
               <button className="notification-btn">
                 <BellIcon className="h-6 w-6" />
                 <span className="notification-badge">3</span>
-              </button>
-
-              {/* Settings */}
-              <button className="settings-btn">
-                <Cog6ToothIcon className="h-6 w-6" />
               </button>
 
               {/* User Profile Section */}

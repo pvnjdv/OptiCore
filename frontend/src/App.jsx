@@ -26,6 +26,7 @@ import EmployeeApprovals from './pages/hr/EmployeeApprovals'
 import SkillAnalysis from './pages/hr/SkillAnalysis'
 import ScheduledReports from './pages/hr/ScheduledReports'
 import CustomReports from './pages/hr/CustomReports'
+import Settings from './pages/hr/Settings'
 
 // Employee Pages
 import EmployeeDashboard from './pages/employee/Dashboard'
@@ -170,6 +171,7 @@ function App() {
                   <Route path="employee-approvals" element={<EmployeeApprovals />} />
                   <Route path="scheduled-reports" element={<ScheduledReports />} />
                   <Route path="custom-reports" element={<CustomReports />} />
+                  <Route path="settings" element={<Settings />} />
                 </Routes>
               </RoleBasedRoute>
             }

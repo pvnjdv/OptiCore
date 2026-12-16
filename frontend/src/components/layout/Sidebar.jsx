@@ -11,11 +11,14 @@ import {
   CurrencyDollarIcon,
   UserIcon,
   ClipboardDocumentListIcon,
-  BeakerIcon
+  BeakerIcon,
+  Cog6ToothIcon,
+  ChevronDoubleLeftIcon,
+  ChevronDoubleRightIcon
 } from '@heroicons/react/24/outline';
 import '../../styles/enhanced-sidebar.css';
 
-const Sidebar = () => {
+const Sidebar = ({ collapsed, onToggle }) => {
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
 
@@ -63,14 +66,20 @@ const Sidebar = () => {
   };
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label="Main navigation">
+      <button className="sidebar-toggle" type="button" onClick={onToggle}
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+        {collapsed ? <ChevronDoubleRightIcon /> : <ChevronDoubleLeftIcon />}
+        {!collapsed && <span>Collapse sidebar</span>}
+      </button>
       <nav className="sidebar-nav">
         <ul className="nav-menu">
           {menuItems.map((item) => {
             const IconComponent = item.icon;
             return (
               <li key={item.path} className={`nav-item ${isActive(item.path) ? 'active' : ''}`}>
-                <Link to={item.path} className="nav-link">
+                <Link to={item.path} className="nav-link" title={collapsed ? item.label : undefined} aria-label={item.label}>
                   <span className="nav-icon">
                     <IconComponent className="w-5 h-5" />
                   </span>
@@ -81,19 +90,12 @@ const Sidebar = () => {
           })}
         </ul>
       </nav>
-      {user && (
-        <div className="user-info">
-          <div className="user-avatar">
-            {user.first_name.charAt(0)}{user.last_name.charAt(0)}
-          </div>
-          <div className="user-details">
-            <div className="user-name">{user.first_name} {user.last_name}</div>
-            <div className="user-role">
-              {user.role === 'ADMIN_HR' ? 'HR Administrator' : 
-               user.role === 'MANAGER' ? 'Department Manager' : 
-               user.role || 'Employee'}
-            </div>
-          </div>
+      {user?.role === 'ADMIN_HR' && (
+        <div className={`sidebar-footer nav-item ${isActive('/hr/settings') ? 'active' : ''}`}>
+          <Link to="/hr/settings" className="nav-link" title={collapsed ? 'Settings' : undefined} aria-label="Settings">
+            <span className="nav-icon"><Cog6ToothIcon className="w-5 h-5" /></span>
+            <span className="nav-label">Settings</span>
+          </Link>
         </div>
       )}
     </aside>

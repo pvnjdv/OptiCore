@@ -40,6 +40,10 @@
   letter-spacing: -0.025em;
 }
 
+.header-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.header-left .logo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-logo-image { width: 42px; height: 42px; object-fit: contain; flex-shrink: 0; }
+
 .header-right {
   display: flex;
   align-items: center;
@@ -258,12 +262,19 @@
 
 /* Main Content Styles */
 .main-content {
-  margin-left: 250px;
+  margin-left: 280px;
   margin-top: 70px;
   padding: 2rem;
   min-height: calc(100vh - 70px);
   background: #f8f9fa;
 }
+
+.sidebar-collapsed .main-content { margin-left: 72px; }
+.branding-settings { max-width: 640px; }
+.branding-settings h2 { font-size: 1.2rem; font-weight: 700; }
+.branding-settings > p { margin: 0.5rem 0 1.5rem; color: #64748b; }
+.branding-preview { display: block; width: 90px; height: 70px; object-fit: contain; margin-bottom: 0.75rem; }
+.branding-remove { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
 
 /* Responsive Design */
 @media (max-width: 768px) {
@@ -277,8 +288,14 @@
   }
   
   .header-content {
-    padding: 0 1rem;
+    padding: 0;
   }
+  .header { padding: 0.75rem; }
+  .header-right { gap: 0.35rem; }
+  .user-info-header { display: none; }
+  .header-left .logo { font-size: 1.2rem; }
+  .main-content { margin-left: 230px; padding: 1rem; }
+  .sidebar-collapsed .main-content { margin-left: 64px; }
 }
 
 /* Page Styles */

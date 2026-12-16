@@ -2,6 +2,11 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
+class WebsiteSettings(models.Model):
+    name = models.CharField(max_length=80, default='HRMS')
+    logo = models.ImageField(upload_to='branding/', blank=True, null=True)
+
+
 class User(AbstractUser):
     """Custom User model with role-based access"""
     
