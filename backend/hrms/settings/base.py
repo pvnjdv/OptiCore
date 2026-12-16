@@ -15,6 +15,8 @@ load_dotenv(BASE_DIR / '.env')
 
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', '').strip().lower()
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '')
+USE_STUB = config('USE_STUB', default=False, cast=bool)
+STUB_DATA_LINK = config('STUB_DATA_LINK', default='stub/data.json')
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-change-this-in-production')
@@ -94,7 +96,7 @@ WSGI_APPLICATION = 'hrms.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': BASE_DIR / 'stub' / 'demo.sqlite3' if USE_STUB else BASE_DIR / 'db.sqlite3',
     }
 }
 

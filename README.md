@@ -84,6 +84,10 @@ A comprehensive HR Management System built with Django REST Framework backend an
 #### Scheduled reports
 - Run `python manage.py run_scheduled_reports` from `backend/` with an external scheduler to process due reports.
 
+#### Demo data
+- Set `USE_STUB=True` and `STUB_DATA_LINK=stub/data.json` in `backend/.env`, then run `python stub/load.py` from `backend/`. Demo mode uses a separate database in `backend/stub`.
+- Set `USE_STUB=False` and restart to return to the normal database. See [demo instructions](backend/stub/README.md) for sample login details.
+
 #### Start the Django development server:
 - python manage.py runserver
 - Your backend will now be running at http://localhost:8000.

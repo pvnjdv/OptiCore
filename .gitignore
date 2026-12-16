@@ -312,3 +312,5 @@ yarn.lock
 # ignore generated/static and uploaded files
 backend/staticfiles/
 backend/media/
+backend/stub/*.sqlite3
+backend/stub/*.sqlite3-journal

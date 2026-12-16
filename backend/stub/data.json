@@ -1,0 +1,13 @@
+{
+  "password": "DemoPass123!",
+  "department": {"name": "Engineering", "description": "Product and platform development"},
+  "manager": {"email": "manager@demo.local", "first_name": "Maya", "last_name": "Patel", "employee_id": "DEMO-M01", "position": "Engineering Manager", "salary": "90000"},
+  "employees": [
+    {"email": "employee@demo.local", "first_name": "Alex", "last_name": "Shah", "employee_id": "DEMO-E01", "position": "Software Engineer", "salary": "60000"},
+    {"email": "employee2@demo.local", "first_name": "Jordan", "last_name": "Lee", "employee_id": "DEMO-E02", "position": "Designer", "salary": "55000"}
+  ],
+  "leave_types": [{"name": "Annual Leave", "days_allowed_per_year": 20}, {"name": "Sick Leave", "days_allowed_per_year": 5}],
+  "project": {"name": "Demo product", "description": "Example work for the demo team", "status": "IN_PROGRESS"},
+  "tasks": [{"title": "Build dashboard", "employee_index": 0, "status": "IN_PROGRESS"}, {"title": "Review designs", "employee_index": 1, "status": "TODO"}],
+  "goal": {"title": "Complete onboarding", "target_value": 100, "progress_value": 40, "unit": "%"}
+}
