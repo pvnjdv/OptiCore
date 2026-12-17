@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.parsers import MultiPartParser, FormParser
-from .models import Employee, Department, EmployeeDocument, OnboardingItem
+from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
 from .serializers import (
     EmployeeSerializer, 
     EmployeeCreateSerializer,
@@ -12,13 +12,32 @@ from .serializers import (
     DepartmentSerializer,
     EmployeeUpdateSerializer,
     EmployeeDocumentSerializer,
-    EmployeeDocumentCreateSerializer
+    EmployeeDocumentCreateSerializer,
+    FormOptionSerializer,
 )
 from .nlp_search import parse_nl_query, build_search_filters
 from django.db.models import Q
 from django.db import transaction
 from datetime import date
 from core.permissions import IsHROrAdmin, IsManagerOrAbove, IsOwnerOrHR
+
+
+class FormOptionViewSet(viewsets.ModelViewSet):
+    serializer_class = FormOptionSerializer
+    queryset = FormOption.objects.all()
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']
+    filterset_fields = ['category']
+    filter_backends = [DjangoFilterBackend]
+
+    def get_permissions(self):
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = self.request.user
+        if (user.role == 'ADMIN_HR' or user.is_superuser) and (self.action not in ('list', 'retrieve') or self.request.query_params.get('include_inactive') == 'true'):
+            return qs
+        return qs.filter(is_active=True)
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):

@@ -1,3 +1,4 @@
+import OptionSelect from '../../components/forms/OptionSelect';
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import api from '../../services/api';
@@ -185,7 +186,7 @@ const Profile = () => {
       {editing && <div className="modal-overlay"><div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="edit-profile-title">
         <div className="modal-header"><h2 id="edit-profile-title">Edit profile</h2><button className="modal-close" type="button" onClick={() => setEditing(false)} aria-label="Close">×</button></div>
         <form onSubmit={saveProfile}>
-          {[['phone', 'Phone', 'tel'], ['address', 'City', 'text'], ['date_of_birth', 'Date of birth', 'date']].map(([name, label, type]) => <div className="form-group" key={name}><label className="form-label" htmlFor={`profile-${name}`}>{label}</label><input className="form-control" id={`profile-${name}`} type={type} value={editForm[name]} onChange={event => setEditForm({ ...editForm, [name]: event.target.value })} /></div>)}
+          {[['phone', 'Phone', 'tel'], ['address', 'City', 'text'], ['date_of_birth', 'Date of birth', 'date']].map(([name, label, type]) => <div className="form-group" key={name}><label className="form-label" htmlFor={`profile-${name}`}>{label}</label>{name === 'address' ? <OptionSelect category="city" id={`profile-${name}`} name={name} value={editForm[name]} onChange={event => setEditForm({ ...editForm, [name]: event.target.value })} /> : <input className="form-control" id={`profile-${name}`} type={type} value={editForm[name]} onChange={event => setEditForm({ ...editForm, [name]: event.target.value })} />}</div>)}
           <div className="modal-actions"><button className="btn btn-secondary" type="button" onClick={() => setEditing(false)}>Cancel</button><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button></div>
         </form>
       </div></div>}

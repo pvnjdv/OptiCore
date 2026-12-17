@@ -125,3 +125,14 @@ class OnboardingItem(models.Model):
     class Meta:
         unique_together = ('employee', 'title')
         ordering = ['id']
+
+
+class FormOption(models.Model):
+    CATEGORY_CHOICES = [('position', 'Position'), ('city', 'City')]
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['category', 'name']
+        constraints = [models.UniqueConstraint(fields=['category', 'name'], name='unique_form_option_category_name')]

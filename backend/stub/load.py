@@ -17,7 +17,7 @@ from django.core.management import call_command
 from django.utils import timezone
 from django.db import transaction
 from apps.authentication.models import User
-from apps.employees.models import Department, Employee, OnboardingItem
+from apps.employees.models import Department, Employee, OnboardingItem, FormOption
 from apps.leaves.models import LeaveType, LeaveRequest
 from apps.projects.models import Project, ProjectMember, Task, TaskActivity
 from apps.attendance.models import AttendanceRecord, AttendanceCorrection
@@ -78,6 +78,10 @@ def main():
                     for i, item in enumerate(data['managers'])}
         employees = [person(item, 'EMPLOYEE', managers[item['manager']], i)
                      for i, item in enumerate(data['employees'])]
+        for employee in [*managers.values(), *employees]:
+            for category, value in [('position', employee.position), ('city', employee.address)]:
+                if value and len(value) <= 100:
+                    FormOption.objects.get_or_create(category=category, name=value)
         for item in data['managers']:
             department = departments[item['department']]
             if department.head_id is None:

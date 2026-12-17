@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Employee, Department, EmployeeDocument, OnboardingItem
+from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
 from apps.authentication.serializers import UserSerializer
 from apps.authentication.models import User
 from django.db import transaction
@@ -20,6 +20,27 @@ class DepartmentSerializer(serializers.ModelSerializer):
     
     def get_employee_count(self, obj):
         return obj.employee_set.filter(status='ACTIVE').count()
+
+
+class FormOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FormOption
+        fields = ('id', 'category', 'name', 'is_active')
+
+    def validate(self, attrs):
+        category = attrs.get('category', getattr(self.instance, 'category', None))
+        if self.instance and category != self.instance.category:
+            raise serializers.ValidationError({'category': 'The field cannot be changed after an option is created.'})
+        name = attrs.get('name', getattr(self.instance, 'name', '')).strip()
+        if not name:
+            raise serializers.ValidationError({'name': 'Enter an option name.'})
+        duplicates = FormOption.objects.filter(category=category, name__iexact=name)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError({'name': 'This option already exists.'})
+        attrs['name'] = name
+        return attrs
 
 
 class EmployeeSerializer(serializers.ModelSerializer):

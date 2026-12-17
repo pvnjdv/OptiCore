@@ -1,3 +1,4 @@
+import OptionSelect from '../../components/forms/OptionSelect';
 import React, { useState } from 'react';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
@@ -66,11 +67,11 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
           {field('Email', 'email', 'email', { required: true, placeholder: 'john.doe@company.com' })}
           {field('Phone', 'phone', 'tel', { placeholder: '+1234567890' })}
           {field('Date of birth', 'date_of_birth', 'date')}
-          {field('City', 'city', 'text', { placeholder: 'e.g., Bengaluru' })}
+          <label className="employee-field"><span>City</span><OptionSelect category="city" name="city" value={form.city} onChange={update} /></label>
         </div></section>
         <section><h2>Employment details</h2><div className="employee-form-grid">
           {field('Employee ID', 'employee_id', 'text', { required: true, placeholder: 'EMP001' })}
-          {field('Position', 'position', 'text', { required: true, placeholder: 'e.g., Software Developer' })}
+          <label className="employee-field"><span>Position *</span><OptionSelect category="position" name="position" value={form.position} onChange={update} required /></label>
           <label className="employee-field"><span>Role</span><select name="role" value={form.role} onChange={update}><option value="EMPLOYEE">Employee</option><option value="MANAGER">Manager</option><option value="ADMIN_HR">HR Admin</option></select></label>
           <label className="employee-field"><span>Department</span><select name="department" value={form.department} onChange={update}><option value="">Select department</option>{departments.map(dept => <option key={dept.id} value={dept.id}>{dept.name}</option>)}</select></label>
           <label className="employee-field"><span>Manager</span><select name="manager" value={form.manager} onChange={update}><option value="">Select manager</option>{managers.map(mgr => <option key={mgr.id} value={mgr.id}>{mgr.user_details?.first_name} {mgr.user_details?.last_name} ({mgr.employee_id})</option>)}</select>{!managers.length && <small>No active managers available.</small>}</label>

@@ -1,3 +1,4 @@
+import OptionSelect from '../../components/forms/OptionSelect';
 import { Link } from 'react-router-dom';
 import { downloadDocument } from '../shared/Documents';
 import React, { useState, useEffect } from 'react';
@@ -567,13 +568,7 @@ const EditEmployeeModal = ({ isOpen, onClose, onSuccess, employee, departments, 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
             <div>
               <label>Position *</label>
-              <input
-                type="text"
-                name="position"
-                value={formData.position}
-                onChange={handleInputChange}
-                style={{ width: '100%', padding: '0.5rem', border: '1px solid #ddd', borderRadius: '4px' }}
-              />
+              <OptionSelect category="position" name="position" value={formData.position} onChange={handleInputChange} required />
               {errors.position && <div style={{ color: 'red', fontSize: '0.8rem' }}>{errors.position}</div>}
             </div>
             <div>
