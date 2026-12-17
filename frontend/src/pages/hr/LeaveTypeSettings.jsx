@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { getAllPages } from '../../services/pagination';
@@ -28,6 +29,6 @@ export default function LeaveTypeSettings({ onClose }) {
       <div className="flex items-end gap-2"><button className="btn btn-primary" type="submit">{editing ? 'Save changes' : 'Add leave type'}</button>{editing && <button className="btn btn-secondary" type="button" onClick={() => { setEditing(null); setForm({ name: '', description: '', days_allowed_per_year: 1 }); }}>Cancel</button>}</div>
     </form>
     <h3 className="text-lg font-semibold mt-6 mb-4">Configured types</h3>
-    {types.length ? types.map(type => <div className="flex flex-wrap items-center justify-between gap-2 py-2 border-b" key={type.id}><span>{type.name} · {type.days_allowed_per_year} days · {type.is_active ? 'Active' : 'Inactive'}</span><div className="flex gap-2"><button type="button" className="btn btn-secondary" onClick={() => { setEditing(type.id); setForm({ name: type.name, description: type.description || '', days_allowed_per_year: type.days_allowed_per_year }); }}>Edit</button><button type="button" className="btn btn-secondary" onClick={() => toggle(type)}>{type.is_active ? 'Deactivate' : 'Activate'}</button></div></div>) : <p>No leave types configured.</p>}
+    {types.length ? types.map(type => <div className="settings-list-row" key={type.id}><span>{type.name} · {type.days_allowed_per_year} days · {type.is_active ? 'Active' : 'Inactive'}</span><div className="row-actions"><button type="button" className="icon-action" aria-label={`Edit ${type.name}`} title="Edit leave type" onClick={() => { setEditing(type.id); setForm({ name: type.name, description: type.description || '', days_allowed_per_year: type.days_allowed_per_year }); }}><PencilSquareIcon /></button><button type="button" className="btn btn-secondary" onClick={() => toggle(type)}>{type.is_active ? 'Deactivate' : 'Activate'}</button></div></div>) : <p>No leave types configured.</p>}
   </div></div>;
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
 
 const Payroll = () => {
@@ -417,7 +418,7 @@ const Payroll = () => {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
+      <div className="flex overflow-x-auto border-b border-gray-200 mb-6">
         <button 
           className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
             activeTab === 'dashboard' 
@@ -714,8 +715,8 @@ const Payroll = () => {
                               </span>
                             </td>
                             <td>
-                              <button className="btn btn-outline-primary btn-sm" title="Edit">
-                                ✏️
+                              <button className="icon-action" title="Salary editing is not available" aria-label="Salary editing is not available" disabled>
+                                <PencilSquareIcon />
                               </button>
                             </td>
                           </tr>

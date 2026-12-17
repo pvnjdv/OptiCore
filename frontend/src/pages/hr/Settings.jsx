@@ -63,7 +63,9 @@ const Settings = () => {
   return (
     <>
       <div className="page-header"><h1 className="page-title">Settings</h1></div>
-      <div className="page-content branding-settings">
+      <div className="settings-grid">
+      <ChoiceSettings />
+      <div className="page-content branding-settings settings-tile">
         <h2>Website branding</h2>
         <p>Choose the name and logo shown in the navigation bar.</p>
         <form onSubmit={handleSave}>
@@ -81,10 +83,10 @@ const Settings = () => {
           <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
         </form>
       </div>
-      <ChoiceSettings />
       <AttendanceSettingsPanel />
       <SessionSettings />
-      <div className="page-content branding-settings mt-6"><h2>Leave settings</h2><p>Manage leave types and yearly allowances from the leave requests page.</p><Link className="btn btn-secondary" to="/hr/leaves">Open leave requests</Link></div>
+      <div className="page-content branding-settings settings-tile"><h2>Leave settings</h2><p>Manage leave types and yearly allowances from the leave requests page.</p><Link className="btn btn-secondary" to="/hr/leaves">Open leave requests</Link></div>
+      </div>
     </>
   );
 };

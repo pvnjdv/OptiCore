@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 
@@ -40,7 +41,7 @@ export default function Departments() {
         <div className="department-grid">{departments.map(department => <article className="department-tile" key={department.id}>
           <h2>{department.name}</h2><p>{department.description || 'No description provided.'}</p>
           <small>{department.employee_count} employees</small><div className="department-actions">
-            <button className="btn btn-secondary" onClick={() => showForm(department)}>Edit</button>
+            <button className="icon-action" aria-label={`Edit ${department.name}`} title="Edit department" onClick={() => showForm(department)}><PencilSquareIcon /></button>
             <button className="btn btn-secondary" onClick={() => remove(department)}>Delete</button>
           </div>
         </article>)}</div>}

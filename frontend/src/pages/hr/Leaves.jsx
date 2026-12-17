@@ -124,7 +124,7 @@ const Leaves = () => {
           <div className="card-header d-flex justify-content-between align-items-center">
             <span>Pending Leave Requests</span>
           </div>
-          <div className="card-body">
+          <div className="card-body table-responsive">
             {leaveRequests.length === 0 ? (
               <div className="text-center py-4">
                 <i className="fas fa-calendar-check fa-3x text-muted mb-3"></i>
@@ -174,7 +174,7 @@ const Leaves = () => {
                           {leave.reason.length > 50 ? `${leave.reason.substring(0, 50)}...` : leave.reason}
                         </span>
                       </td>
-                      <td>
+                      <td className="row-action-cell"><div className="row-actions">
                         <button 
                           className="btn btn-success btn-sm me-2" 
                           onClick={() => handleApprove(leave.id)}
@@ -200,7 +200,7 @@ const Leaves = () => {
                           <i className="fas fa-times me-1"></i>
                           Reject
                         </button>
-                      </td>
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>

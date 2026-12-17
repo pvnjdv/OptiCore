@@ -1,4 +1,5 @@
 import OptionSelect from '../../components/forms/OptionSelect';
+import { PencilSquareIcon, DocumentTextIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Link } from 'react-router-dom';
 import { downloadDocument } from '../shared/Documents';
 import React, { useState, useEffect } from 'react';
@@ -305,35 +306,35 @@ const Employees = () => {
                             {employee.status || 'ACTIVE'}
                           </span>
                         </td>
-                        <td>
+                        <td className="row-action-cell"><div className="row-actions">
                           <button 
-                            className="btn btn-secondary" 
-                            style={{ marginRight: '0.5rem', fontSize: '0.85rem' }}
+                            className="icon-action"
+                            title="Edit employee" aria-label={`Edit ${employee.user_details?.full_name || employee.employee_id}`}
                             onClick={() => handleEditEmployee(
                               employee.id, 
                               `${employee.user_details?.first_name || employee.user?.first_name || ''} ${employee.user_details?.last_name || employee.user?.last_name || ''}`
                             )}
                           >
-                            Edit
+                            <PencilSquareIcon />
                           </button>
                           <button 
-                            className="btn btn-secondary" 
-                            style={{ marginRight: '0.5rem', fontSize: '0.85rem' }}
+                            className="icon-action"
+                            title="Manage documents" aria-label={`Manage documents for ${employee.user_details?.full_name || employee.employee_id}`}
                             onClick={() => handleManageDocuments(employee)}
                           >
-                            Documents
+                            <DocumentTextIcon />
                           </button>
                           <button 
-                            className="btn btn-danger"
-                            style={{ fontSize: '0.85rem' }}
+                            className="icon-action"
+                            title="Remove employee" aria-label={`Remove ${employee.user_details?.full_name || employee.employee_id}`}
                             onClick={() => handleDeleteEmployee(
                               employee.id,
                               `${employee.user_details?.first_name || employee.user?.first_name || ''} ${employee.user_details?.last_name || employee.user?.last_name || ''}`
                             )}
                           >
-                            Delete
+                            <TrashIcon />
                           </button>
-                        </td>
+                        </div></td>
                       </tr>
                     ))}
                   </tbody>
