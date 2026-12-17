@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpIcon, ChatBubbleLeftRightIcon, ClockIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
@@ -20,7 +22,13 @@ function AssistantResponse({ text, animate, onProgress }) {
     }, 20);
     return () => window.clearInterval(timer);
   }, [text, animate, onProgress]);
-  return <p aria-label={text}><span aria-hidden="true">{text.slice(0, visible)}</span></p>;
+  return (
+    <div className="assist-response">
+      <div aria-hidden={visible < text.length || undefined}>
+        <Markdown remarkPlugins={[remarkGfm]} skipHtml>{text.slice(0, visible)}</Markdown>
+      </div>
+    </div>
+  );
 }
 
 export default function Assist() {
@@ -34,7 +42,7 @@ export default function Assist() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [menuId, setMenuId] = useState(null);
+  const [rowMenu, setRowMenu] = useState(null);
   const [pending, setPending] = useState('');
   const conversation = useRef(null);
   const input = useRef(null);
@@ -62,21 +70,44 @@ export default function Assist() {
     return () => { alive = false; };
   }, []);
   useEffect(() => {
-    const close = event => { if (historyMenu.current && !historyMenu.current.contains(event.target)) { setHistoryOpen(false); setMenuId(null); } };
+    const close = event => { if (historyMenu.current && !historyMenu.current.contains(event.target)) { setHistoryOpen(false); setRowMenu(null); } };
+    const dismiss = () => setRowMenu(null);
+    const onEscape = event => { if (event.key === 'Escape') dismiss(); };
     document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
+    document.addEventListener('keydown', onEscape);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', dismiss, true);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onEscape);
+      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', dismiss, true);
+    };
   }, []);
+
+  const toggleRowMenu = (event, id) => {
+    const trigger = event.currentTarget.getBoundingClientRect();
+    const panel = historyMenu.current.querySelector('.assist-history-panel').getBoundingClientRect();
+    const popoverWidth = 112;
+    let left = panel.right + 6;
+    if (left + popoverWidth + 8 > window.innerWidth) {
+      const leftEdge = panel.left >= popoverWidth + 14 ? panel.left : trigger.left;
+      left = Math.max(8, leftEdge - popoverWidth - 6);
+    }
+    const top = Math.max(8, Math.min(trigger.top, window.innerHeight - 88));
+    setRowMenu(current => current?.id === id ? null : { id, left, top });
+  };
 
   const openChat = async id => {
     if (busy) return;
     try {
       setLoading(true); setError('');
       const chat = await api.get(`/ai/conversations/${id}/`);
-      setActiveId(chat.id); setMessages(chat.messages); setHistoryOpen(false); setMenuId(null);
+      setActiveId(chat.id); setMessages(chat.messages); setHistoryOpen(false); setRowMenu(null);
     } catch { setError('Could not open this conversation.'); }
     finally { setLoading(false); }
   };
-  const newChat = () => { setActiveId(null); setMessages([]); setQuery(''); setError(''); setHistoryOpen(false); setMenuId(null); input.current?.focus(); };
+  const newChat = () => { setActiveId(null); setMessages([]); setQuery(''); setError(''); setHistoryOpen(false); setRowMenu(null); input.current?.focus(); };
   const send = async event => {
     event.preventDefault();
     const message = query.trim();
@@ -96,7 +127,7 @@ export default function Assist() {
     } finally { setBusy(false); setPending(''); input.current?.focus(); }
   };
   const rename = async chat => {
-    setMenuId(null);
+    setRowMenu(null);
     const title = window.prompt('Rename conversation', chat.title);
     if (title === null || title.trim() === chat.title) return;
     if (!title.trim() || title.trim().length > 120) { setError('Enter a title of up to 120 characters.'); return; }
@@ -106,7 +137,7 @@ export default function Assist() {
     } catch { setError('Could not rename this conversation.'); }
   };
   const remove = async chat => {
-    setMenuId(null);
+    setRowMenu(null);
     if (!window.confirm(`Delete “${chat.title}”?`)) return;
     try {
       await api.delete(`/ai/conversations/${chat.id}/`);
@@ -121,14 +152,14 @@ export default function Assist() {
       <h1>{agent?.name || 'OptiCore Assist'}</h1>
       <div className="assist-header-actions">
         <div className="assist-history" ref={historyMenu}>
-          <button className="assist-action" type="button" disabled={busy || loading} aria-label="Chat history" aria-expanded={historyOpen} onClick={() => { setHistoryOpen(!historyOpen); setMenuId(null); }}><ClockIcon /> <span>Chat history</span></button>
+          <button className="assist-action" type="button" disabled={busy || loading} aria-label="Chat history" aria-expanded={historyOpen} onClick={() => { setHistoryOpen(!historyOpen); setRowMenu(null); }}><ClockIcon /> <span>Chat history</span></button>
           {historyOpen && <div className="assist-history-panel">
             <div className="assist-history-title">Chat history</div>
             {!chats.length && <p className="assist-history-empty">No conversations yet.</p>}
             <div className="assist-history-list">{chats.map(chat => <div className={`assist-history-row ${activeId === chat.id ? 'active' : ''}`} key={chat.id}>
               <button className="assist-history-chat" type="button" onClick={() => openChat(chat.id)} title={chat.title}>{chat.title}</button>
-              <div className="assist-row-menu"><button className="assist-more" type="button" aria-label={`Options for ${chat.title}`} aria-expanded={menuId === chat.id} onClick={() => setMenuId(menuId === chat.id ? null : chat.id)}><EllipsisHorizontalIcon /></button>
-                {menuId === chat.id && <div className="assist-row-options"><button type="button" onClick={() => rename(chat)}>Rename</button><button type="button" onClick={() => remove(chat)}>Delete</button></div>}
+              <div className="assist-row-menu"><button className="assist-more" type="button" aria-label={`Options for ${chat.title}`} aria-expanded={rowMenu?.id === chat.id} onClick={event => toggleRowMenu(event, chat.id)}><EllipsisHorizontalIcon /></button>
+                {rowMenu?.id === chat.id && <div className="assist-row-options" style={{ left: rowMenu.left, top: rowMenu.top }}><button type="button" onClick={() => rename(chat)}>Rename</button><button type="button" onClick={() => remove(chat)}>Delete</button></div>}
               </div>
             </div>)}</div>
           </div>}

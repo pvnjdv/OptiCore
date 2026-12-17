@@ -7,6 +7,7 @@ from apps.authentication.models import User
 from apps.employees.models import Employee
 from apps.projects.models import Project, Task
 from .models import ChatMessage
+from .workspace import Workspace
 
 
 class AssistantTests(TestCase):
@@ -110,3 +111,16 @@ class AssistantTests(TestCase):
         result = self.client.post('/api/v1/ai/chat/', {'conversation_id': chat['id'], 'message': 'Hello'}, format='json')
         self.assertEqual(result.status_code, 503)
         self.assertEqual(ChatMessage.objects.count(), 0)
+
+    def test_workspace_catalog_respects_roles(self):
+        admin = Workspace(self.admin)
+        manager = Workspace(self.manager.user)
+        employee = Workspace(self.outsider.user)
+        for dataset in admin.datasets:
+            with self.subTest(dataset=dataset):
+                self.assertIn('rows', admin.read_workspace(dataset, search='test'))
+        self.assertEqual(admin.read_workspace('tasks')['total'], 2)
+        self.assertEqual(manager.read_workspace('tasks')['total'], 1)
+        self.assertEqual(manager.read_workspace('employees', 'E2')['total'], 0)
+        self.assertEqual(employee.read_workspace('employees')['total'], 1)
+        self.assertIn('error', manager.read_workspace('payroll_runs'))
