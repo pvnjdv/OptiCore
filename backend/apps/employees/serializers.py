@@ -1,7 +1,8 @@
 from rest_framework import serializers
-from .models import Employee, Department, EmployeeDocument
+from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
 from apps.authentication.serializers import UserSerializer
 from apps.authentication.models import User
+from django.db import transaction
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
@@ -19,6 +20,27 @@ class DepartmentSerializer(serializers.ModelSerializer):
     
     def get_employee_count(self, obj):
         return obj.employee_set.filter(status='ACTIVE').count()
+
+
+class FormOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FormOption
+        fields = ('id', 'category', 'name', 'is_active')
+
+    def validate(self, attrs):
+        category = attrs.get('category', getattr(self.instance, 'category', None))
+        if self.instance and category != self.instance.category:
+            raise serializers.ValidationError({'category': 'The field cannot be changed after an option is created.'})
+        name = attrs.get('name', getattr(self.instance, 'name', '')).strip()
+        if not name:
+            raise serializers.ValidationError({'name': 'Enter an option name.'})
+        duplicates = FormOption.objects.filter(category=category, name__iexact=name)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError({'name': 'This option already exists.'})
+        attrs['name'] = name
+        return attrs
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
@@ -70,23 +92,17 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
     
     def validate_user_data(self, value):
         """Validate user data fields"""
-        required_fields = ['first_name', 'last_name', 'email', 'username', 'password']
+        required_fields = ['first_name', 'last_name', 'email', 'password']
         errors = {}
         
         for field in required_fields:
             if not value.get(field):
                 errors[field] = f'{field.replace("_", " ").title()} is required'
         
-        # Check if username exists
-        if value.get('username'):
-            from apps.authentication.models import User
-            if User.objects.filter(username=value['username']).exists():
-                errors['username'] = 'A user with that username already exists.'
-        
         # Check if email exists
         if value.get('email'):
             from apps.authentication.models import User
-            if User.objects.filter(email=value['email']).exists():
+            if User.objects.filter(email__iexact=value['email'].strip()).exists():
                 errors['email'] = 'A user with that email already exists.'
         
         # Validate email format
@@ -104,25 +120,29 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
         
         return value
     
+    @transaction.atomic
     def create(self, validated_data):
         from apps.authentication.models import User
         user_data = validated_data.pop('user_data')
         
         # Create user with proper password hashing
         user = User.objects.create_user(
-            username=user_data['username'],
-            email=user_data['email'],
+            email=user_data['email'].strip(),
             first_name=user_data['first_name'],
             last_name=user_data['last_name'],
             password=user_data['password'],
             role=user_data.get('role', 'EMPLOYEE'),
             phone=user_data.get('phone'),
+            must_change_password=True,
             is_approved=True,  # Auto-approve HR-created employees
             approval_status='APPROVED'
         )
         
         # Create employee
         employee = Employee.objects.create(user=user, **validated_data)
+        OnboardingItem.objects.bulk_create([OnboardingItem(employee=employee, title=title) for title in (
+            'Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding',
+        )])
         return employee
 
 
@@ -164,12 +184,13 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
     employee_name = serializers.SerializerMethodField()
     uploaded_by_name = serializers.SerializerMethodField()
     document_url = serializers.SerializerMethodField()
+    filename = serializers.SerializerMethodField()
 
     class Meta:
         model = EmployeeDocument
         fields = [
-            'id', 'employee', 'employee_name', 'document_type', 'title', 'document_file',
-            'document_url', 'description', 'issue_date', 'expiry_date', 'uploaded_by',
+            'id', 'employee', 'employee_name', 'document_type', 'title',
+            'document_url', 'filename', 'description', 'issue_date', 'expiry_date', 'uploaded_by',
             'uploaded_by_name', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'employee_name', 'uploaded_by_name', 'document_url']
@@ -181,15 +202,16 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
         return obj.uploaded_by.get_full_name() if obj.uploaded_by else None
 
     def get_document_url(self, obj):
-        if not obj.document_file:
-            return None
-        request = self.context.get('request')
-        url = obj.document_file.url
-        return request.build_absolute_uri(url) if request else url
+        return None
+
+    def get_filename(self, obj):
+        return obj.document_file.name.rsplit('/', 1)[-1] if obj.document_file else ''
+
 
 
 class EmployeeDocumentCreateSerializer(serializers.ModelSerializer):
     """Employee document create/update serializer"""
+    document_file = serializers.FileField(use_url=False)
 
     class Meta:
         model = EmployeeDocument

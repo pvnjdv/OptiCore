@@ -35,7 +35,9 @@ from .utils import (
     generate_bank_transfer_file
 )
 from django.db import transaction
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from core.permissions import IsHROrAdmin
 import csv
 from io import StringIO
 User = get_user_model()
@@ -55,12 +57,15 @@ except Exception:
 class SalaryStructureViewSet(viewsets.ModelViewSet):
     queryset = SalaryStructure.objects.all()
     serializer_class = SalaryStructureSerializer
-    permission_classes = [IsAuthenticated]  # tighten later
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
 
     def get_queryset(self):
         user = self.request.user
         qs = SalaryStructure.objects.all()
-        if not user.is_staff and not user.is_superuser:
+        if not user.is_hr and not user.is_staff and not user.is_superuser:
             qs = qs.filter(employee=user)
         return qs
 
@@ -71,9 +76,13 @@ class PayrollRunViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         # Allow ADMIN_HR users to access payroll runs
-        if self.action in ('create', 'run', 'list', 'destroy'):
-            return [IsAuthenticated()]
-        return [IsAuthenticated()]
+        return [IsHROrAdmin()]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method not in ('GET', 'HEAD', 'OPTIONS') and not settings.USE_STUB:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Payroll processing is available only with sample data until payroll rules are configured.')
     
     def get_queryset(self):
         user = self.request.user
@@ -137,10 +146,13 @@ class PayslipViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = PayslipSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_permissions(self):
+        return [IsHROrAdmin()] if self.action == 'mark_paid' else [IsAuthenticated()]
+
     def get_queryset(self):
         user = self.request.user
         qs = Payslip.objects.all()
-        if not user.is_staff and not user.is_superuser:
+        if not user.is_hr and not user.is_staff and not user.is_superuser:
             qs = qs.filter(employee=user)
         # optional filters ?year=&month=&employee_id=
         year = self.request.query_params.get('year')
@@ -157,6 +169,8 @@ class PayslipViewSet(viewsets.ReadOnlyModelViewSet):
         """
         Mark a payslip as paid.
         """
+        if not settings.USE_STUB:
+            return Response({'detail': 'Payroll payments are available only with sample data.'}, status=status.HTTP_403_FORBIDDEN)
         payslip = self.get_object()
         payment_data = request.data
         
@@ -177,6 +191,9 @@ class EmployeeLoanViewSet(viewsets.ModelViewSet):
     queryset = EmployeeLoan.objects.all()
     serializer_class = EmployeeLoanSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
     
     def get_queryset(self):
         user = self.request.user
@@ -222,6 +239,9 @@ class BonusViewSet(viewsets.ModelViewSet):
     queryset = Bonus.objects.all()
     serializer_class = BonusSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
     
     def get_queryset(self):
         user = self.request.user
@@ -264,6 +284,9 @@ class ReimbursementViewSet(viewsets.ModelViewSet):
     queryset = Reimbursement.objects.all()
     serializer_class = ReimbursementSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.action in ('list', 'retrieve', 'create') else [IsHROrAdmin()]
     
     def get_queryset(self):
         user = self.request.user

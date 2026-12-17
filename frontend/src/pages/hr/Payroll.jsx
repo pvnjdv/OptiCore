@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
 
 const Payroll = () => {
@@ -377,9 +378,9 @@ const Payroll = () => {
   };
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">Advanced Payroll Management System</h1>
+    <div>
+      <div className="page-header admin-page-actions">
+        <h1 className="page-title">Payroll</h1>
         <div className="flex flex-wrap gap-3">
           <button 
             className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
@@ -412,8 +413,12 @@ const Payroll = () => {
         </div>
       </div>
       
+      <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        Payroll calculations use sample rules. Processing is available only with sample data enabled.
+      </div>
+
       {/* Navigation Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
+      <div className="flex overflow-x-auto border-b border-gray-200 mb-6">
         <button 
           className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
             activeTab === 'dashboard' 
@@ -710,8 +715,8 @@ const Payroll = () => {
                               </span>
                             </td>
                             <td>
-                              <button className="btn btn-outline-primary btn-sm" title="Edit">
-                                ✏️
+                              <button className="icon-action" title="Salary editing is not available" aria-label="Salary editing is not available" disabled>
+                                <PencilSquareIcon />
                               </button>
                             </td>
                           </tr>

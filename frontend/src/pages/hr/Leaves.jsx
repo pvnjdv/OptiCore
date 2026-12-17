@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import { useSelector } from 'react-redux';
+import LeaveTypeSettings from './LeaveTypeSettings';
+import { getAllPages } from '../../services/pagination';
 
 const Leaves = () => {
   const [leaveRequests, setLeaveRequests] = useState([]);
@@ -9,6 +12,8 @@ const Leaves = () => {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [selectedLeave, setSelectedLeave] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const { user } = useSelector(state => state.auth);
 
   useEffect(() => {
     fetchLeaveRequests();
@@ -19,7 +24,7 @@ const Leaves = () => {
       setLoading(true);
       // Add timestamp to prevent caching
       const timestamp = new Date().getTime();
-      const response = await api.get(`/leaves/leave-requests/?t=${timestamp}`);
+      const response = await getAllPages(`/leaves/leave-requests/?status=PENDING&t=${timestamp}`);
       console.log('HR/Manager Leave Requests Response:', response);
       
       const requests = response.results || response || [];
@@ -112,16 +117,14 @@ const Leaves = () => {
     <div>
       <div className="page-header">
         <h1 className="page-title">Leave Management</h1>
+        <div className="flex gap-2">{user?.role === 'ADMIN_HR' && <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>Leave settings</button>}<button className="btn btn-primary" onClick={fetchLeaveRequests}>Refresh</button></div>
       </div>
       <div className="page-content">
         <div className="card">
           <div className="card-header d-flex justify-content-between align-items-center">
             <span>Pending Leave Requests</span>
-            <button className="btn btn-primary btn-sm" onClick={fetchLeaveRequests}>
-              <i className="fas fa-sync-alt"></i> Refresh
-            </button>
           </div>
-          <div className="card-body">
+          <div className="card-body table-responsive">
             {leaveRequests.length === 0 ? (
               <div className="text-center py-4">
                 <i className="fas fa-calendar-check fa-3x text-muted mb-3"></i>
@@ -171,7 +174,7 @@ const Leaves = () => {
                           {leave.reason.length > 50 ? `${leave.reason.substring(0, 50)}...` : leave.reason}
                         </span>
                       </td>
-                      <td>
+                      <td className="row-action-cell"><div className="row-actions">
                         <button 
                           className="btn btn-success btn-sm me-2" 
                           onClick={() => handleApprove(leave.id)}
@@ -197,7 +200,7 @@ const Leaves = () => {
                           <i className="fas fa-times me-1"></i>
                           Reject
                         </button>
-                      </td>
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -207,6 +210,7 @@ const Leaves = () => {
         </div>
       </div>
 
+      {showSettings && <LeaveTypeSettings onClose={() => setShowSettings(false)} />}
       {/* Reject Modal */}
       {showRejectModal && (
         <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>

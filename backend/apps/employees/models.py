@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth import get_user_model
 from PIL import Image
+from .storage import PrivateDocumentStorage
 
 User = get_user_model()
 
@@ -100,7 +101,7 @@ class EmployeeDocument(models.Model):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='documents')
     document_type = models.CharField(max_length=20, choices=DOCUMENT_TYPE_CHOICES)
     title = models.CharField(max_length=150)
-    document_file = models.FileField(upload_to='employee_documents/')
+    document_file = models.FileField(upload_to='employee_documents/', storage=PrivateDocumentStorage())
     description = models.TextField(blank=True, null=True)
     issue_date = models.DateField(blank=True, null=True)
     expiry_date = models.DateField(blank=True, null=True)
@@ -113,3 +114,25 @@ class EmployeeDocument(models.Model):
 
     def __str__(self):
         return f"{self.employee.employee_id} - {self.title}"
+
+class OnboardingItem(models.Model):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='onboarding_items')
+    title = models.CharField(max_length=160)
+    completed = models.BooleanField(default=False)
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('employee', 'title')
+        ordering = ['id']
+
+
+class FormOption(models.Model):
+    CATEGORY_CHOICES = [('position', 'Position'), ('city', 'City')]
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
+    name = models.CharField(max_length=100)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['category', 'name']
+        constraints = [models.UniqueConstraint(fields=['category', 'name'], name='unique_form_option_category_name')]

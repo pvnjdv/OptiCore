@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { logout, clearCredentials } from '../../store/slices/authSlice';
 import { toast } from 'react-hot-toast';
 
-const LogoutButton = ({ className = "logout-btn", children = "Logout" }) => {
+const LogoutButton = React.forwardRef(({ className = "logout-btn", children = "Logout", ...props }, ref) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -33,10 +33,12 @@ const LogoutButton = ({ className = "logout-btn", children = "Logout" }) => {
   };
 
   return (
-    <button onClick={handleLogout} className={className}>
+    <button {...props} ref={ref} onClick={handleLogout} className={className}>
       {children}
     </button>
   );
-};
+});
+
+LogoutButton.displayName = 'LogoutButton';
 
 export default LogoutButton;

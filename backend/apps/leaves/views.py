@@ -7,6 +7,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from .models import LeaveType, LeaveRequest, ResignationRequest
 from .serializers import LeaveTypeSerializer, LeaveRequestSerializer, ResignationRequestSerializer
 from apps.employees.models import Employee
+from apps.notifications.models import Notification
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -18,6 +19,10 @@ class LeaveTypeViewSet(viewsets.ModelViewSet):
     search_fields = ['name', 'description']
     ordering_fields = ['name']
     ordering = ['name']
+
+    def get_permissions(self):
+        from core.permissions import IsHROrAdmin
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
 
 class LeaveRequestViewSet(viewsets.ModelViewSet):
     queryset = LeaveRequest.objects.all()
@@ -58,7 +63,14 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         # Automatically set the employee to current user
         try:
             employee = Employee.objects.get(user=self.request.user)
-            serializer.save(employee=employee)
+            leave = serializer.save(employee=employee)
+            from apps.authentication.models import User
+            recipients = set(User.objects.filter(role='ADMIN_HR', is_active=True).values_list('id', flat=True))
+            if employee.manager_id:
+                recipients.add(employee.manager.user_id)
+            recipients.discard(self.request.user.id)
+            Notification.objects.bulk_create([Notification(recipient_id=user_id, sender=self.request.user,
+                title='Leave requested', message=f'{employee.user.get_full_name()} requested leave from {leave.start_date} to {leave.end_date}.', notification_type='LEAVE_REQUEST') for user_id in recipients])
         except Employee.DoesNotExist:
             raise ValidationError("Employee profile not found for current user")
 
@@ -72,23 +84,28 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             used_days = LeaveRequest.objects.filter(
                 employee=employee,
                 status='APPROVED',
-                start_date__year=2025
+                start_date__year=timezone.now().year
             ).aggregate(total=Sum('days_requested'))['total'] or 0
             
-            # Get total allowed days (assuming 25 for now)
-            total_days = 25
+            total_days = LeaveType.objects.filter(is_active=True).aggregate(total=Sum('days_allowed_per_year'))['total'] or 0
             remaining_days = total_days - used_days
             
+            per_type = []
+            for leave_type in LeaveType.objects.filter(is_active=True):
+                requests = LeaveRequest.objects.filter(employee=employee, leave_type=leave_type, start_date__year=timezone.localdate().year)
+                used = requests.filter(status='APPROVED').aggregate(total=Sum('days_requested'))['total'] or 0
+                pending = requests.filter(status='PENDING').aggregate(total=Sum('days_requested'))['total'] or 0
+                per_type.append({'id': leave_type.id, 'name': leave_type.name, 'allowance': leave_type.days_allowed_per_year,
+                                 'used': used, 'pending': pending, 'remaining': leave_type.days_allowed_per_year - used})
             return Response({
-                'total': total_days,
-                'used': used_days,
-                'remaining': remaining_days
+                'total': total_days, 'used': used_days, 'remaining': remaining_days,
+                'pending': sum(item['pending'] for item in per_type), 'types': per_type,
             })
         except Employee.DoesNotExist:
             return Response({
-                'total': 25,
+                'total': 0,
                 'used': 0,
-                'remaining': 25
+                'remaining': 0
             })
 
     @action(detail=True, methods=['post'])
@@ -128,19 +145,15 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
                 )
             
             # Get approver employee
-            try:
-                approver = Employee.objects.get(user=request.user)
-            except Employee.DoesNotExist:
-                return Response(
-                    {'error': 'Approver employee profile not found'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            approver = Employee.objects.filter(user=request.user).first()
             
             # Approve the leave request
             leave_request.status = 'APPROVED'
             leave_request.approved_by = approver
             leave_request.processed_on = timezone.now()
             leave_request.save()
+            Notification.objects.create(recipient=leave_request.employee.user, sender=request.user,
+                title='Leave approved', message=f'Your leave request for {leave_request.start_date} to {leave_request.end_date} was approved.', notification_type='LEAVE_REQUEST')
             
             serializer = self.get_serializer(leave_request)
             return Response({
@@ -194,13 +207,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             rejection_reason = request.data.get('rejection_reason', 'No reason provided')
             
             # Get approver employee
-            try:
-                approver = Employee.objects.get(user=request.user)
-            except Employee.DoesNotExist:
-                return Response(
-                    {'error': 'Approver employee profile not found'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
+            approver = Employee.objects.filter(user=request.user).first()
             
             # Reject the leave request
             leave_request.status = 'REJECTED'
@@ -208,6 +215,8 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             leave_request.rejection_reason = rejection_reason
             leave_request.processed_on = timezone.now()
             leave_request.save()
+            Notification.objects.create(recipient=leave_request.employee.user, sender=request.user,
+                title='Leave rejected', message=f'Your leave request for {leave_request.start_date} to {leave_request.end_date} was rejected.', notification_type='LEAVE_REQUEST')
             
             serializer = self.get_serializer(leave_request)
             return Response({
@@ -230,3 +239,15 @@ class ResignationRequestViewSet(viewsets.ModelViewSet):
     search_fields = ['employee__user__first_name', 'employee__user__last_name']
     ordering_fields = ['resignation_date', 'last_working_day', 'created_at']
     ordering = ['-created_at']
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.role == 'EMPLOYEE':
+            return queryset.filter(employee__user=self.request.user)
+        return queryset
+
+    def perform_create(self, serializer):
+        employee = Employee.objects.filter(user=self.request.user).first()
+        if not employee:
+            raise ValidationError('Employee profile not found for current user')
+        serializer.save(employee=employee)

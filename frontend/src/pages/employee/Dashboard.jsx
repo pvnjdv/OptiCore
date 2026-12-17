@@ -1,179 +1,41 @@
-import React, { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import api from '../../services/api';
+import { getAllPages } from '../../services/pagination';
+import { MetricGrid, Panel, StatusChart, countStatuses } from '../../components/analytics/Overview';
 
-const EmployeeDashboard = () => {
-  const { user } = useSelector((state) => state.auth);
-  const navigate = useNavigate();
-  
-  const [dashboardData, setDashboardData] = useState({
-    myTasks: { total: 0, pending: 0, completed: 0 },
-    leaveBalance: 0,
-    workingDaysThisMonth: 0,
-    notifications: 0
-  });
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (user) {
-      fetchEmployeeDashboardData();
-    }
-  }, [user]);
-
-  const fetchEmployeeDashboardData = async () => {
-    try {
-      setLoading(true);
-      
-      // Fetch employee-specific data
-      const [
-        tasksResponse,
-        leavesResponse,
-        attendanceResponse,
-        notificationsResponse
-      ] = await Promise.all([
-        api.get('/tasks/').catch(() => ({ data: [] })),
-        api.get('/leave-requests/').catch(() => ({ data: [] })),
-        api.get('/attendance/').catch(() => ({ data: [] })),
-        api.get('/notifications/').catch(() => ({ data: [] }))
-      ]);
-
-      // Calculate employee metrics
-      const allTasks = tasksResponse.data || [];
-      const myTasks = allTasks.filter(task => task.assigned_to === user?.id || task.assignee === user?.id);
-      const pendingTasks = myTasks.filter(task => task.status === 'PENDING' || task.status === 'IN_PROGRESS' || !task.status);
-      const completedTasks = myTasks.filter(task => task.status === 'COMPLETED');
-      
-      const myLeaves = leavesResponse.data?.filter(leave => leave.employee === user?.id || leave.user === user?.id) || [];
-      const approvedLeaves = myLeaves.filter(leave => leave.status === 'APPROVED');
-      const totalLeaveDays = approvedLeaves.reduce((sum, leave) => {
-        if (leave.start_date && leave.end_date) {
-          const start = new Date(leave.start_date);
-          const end = new Date(leave.end_date);
-          const diffTime = Math.abs(end - start);
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-          return sum + diffDays;
-        }
-        return sum + (leave.days || 0);
-      }, 0);
-      
-      // Calculate working days this month (rough estimate)
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = now.getMonth();
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const workingDaysThisMonth = Math.floor(daysInMonth * 0.71); // Rough estimate excluding weekends
-      
-      const myNotifications = notificationsResponse.data?.filter(notif => 
-        notif.recipient === user?.id || notif.user === user?.id
-      ) || [];
-      const unreadNotifications = myNotifications.filter(notif => !notif.read || notif.is_read === false);
-
-      setDashboardData({
-        myTasks: {
-          total: myTasks.length,
-          pending: pendingTasks.length,
-          completed: completedTasks.length
-        },
-        leaveBalance: Math.max(0, 25 - totalLeaveDays), // Assuming 25 days annual leave
-        workingDaysThisMonth,
-        notifications: unreadNotifications.length
-      });
-      
-    } catch (err) {
-      console.error('Error fetching employee dashboard data:', err);
-    } finally {
-      setLoading(false);
-    }
+export default function EmployeeDashboard() {
+  const [data, setData] = useState(null);
+  const [attendance, setAttendance] = useState(null);
+  const [error, setError] = useState('');
+  const [attendanceError, setAttendanceError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const load = async () => {
+    try { const [summary, tasks] = await Promise.all([api.get('/dashboard/employee/'), getAllPages('/tasks/')]); setData({ summary, tasks }); setError(''); }
+    catch { setError('Could not refresh dashboard data.'); }
+    try { const result = await api.get('/current-status/'); setAttendance(result.data); setAttendanceError(''); }
+    catch { setAttendanceError('Could not load today’s attendance.'); }
   };
-
-  const handleQuickAction = (action) => {
-    switch (action) {
-      case 'clock':
-        navigate('/employee/attendance');
-        break;
-      case 'leave':
-        navigate('/employee/leaves');
-        break;
-      case 'payslip':
-        navigate('/employee/payslip');
-        break;
-      case 'profile':
-        navigate('/employee/profile');
-        break;
-      default:
-        break;
-    }
+  useEffect(() => { load(); const timer = setInterval(load, 30000); return () => clearInterval(timer); }, []);
+  const clock = async () => {
+    setSaving(true);
+    try { await api.post(attendance?.is_clocked_in ? '/clock-out/' : '/clock-in/', {}); toast.success(attendance?.is_clocked_in ? 'Clocked out.' : 'Clocked in.'); await load(); }
+    catch { toast.error('Could not update attendance.'); }
+    finally { setSaving(false); }
   };
-
-  return (
-    <div>
-      <div className="page-header">
-        <h1 className="page-title">Employee Dashboard</h1>
-      </div>
-      <div className="page-content">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
-          <div className="card">
-            <div className="card-body">
-              <h3 style={{ color: '#3498db', marginBottom: '0.5rem' }}>My Tasks</h3>
-              <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#2c3e50' }}>
-                {loading ? '...' : dashboardData.myTasks.total}
-              </div>
-              <small style={{ color: '#7f8c8d' }}>
-                {loading ? 'Loading...' : `${dashboardData.myTasks.pending} pending, ${dashboardData.myTasks.completed} completed`}
-              </small>
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-body">
-              <h3 style={{ color: '#27ae60', marginBottom: '0.5rem' }}>Leave Balance</h3>
-              <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#2c3e50' }}>
-                {loading ? '...' : dashboardData.leaveBalance}
-              </div>
-              <small style={{ color: '#7f8c8d' }}>days remaining</small>
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-body">
-              <h3 style={{ color: '#f39c12', marginBottom: '0.5rem' }}>This Month</h3>
-              <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#2c3e50' }}>
-                {loading ? '...' : dashboardData.workingDaysThisMonth}
-              </div>
-              <small style={{ color: '#7f8c8d' }}>working days</small>
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-body">
-              <h3 style={{ color: '#e74c3c', marginBottom: '0.5rem' }}>Notifications</h3>
-              <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#2c3e50' }}>
-                {loading ? '...' : dashboardData.notifications}
-              </div>
-              <small style={{ color: '#7f8c8d' }}>unread messages</small>
-            </div>
-          </div>
-        </div>
-        <div className="card">
-          <div className="card-header">Quick Actions</div>
-          <div className="card-body">
-            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              <button className="btn btn-primary" onClick={() => handleQuickAction('clock')}>
-                Clock In/Out
-              </button>
-              <button className="btn btn-secondary" onClick={() => handleQuickAction('leave')}>
-                Request Leave
-              </button>
-              <button className="btn btn-success" onClick={() => handleQuickAction('payslip')}>
-                View Payslip
-              </button>
-              <button className="btn btn-info" onClick={() => handleQuickAction('profile')}>
-                Update Profile
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default EmployeeDashboard;
+  const summary = data?.summary;
+  const metrics = summary && [
+    { label: 'My tasks', value: summary.tasks.total, note: `${summary.tasks.completed} completed` },
+    { label: 'Leave balance', value: summary.leave_balance, note: 'Days remaining this year' },
+    { label: 'Days present', value: summary.present_days, note: 'Recorded this month' },
+    { label: 'Unread notifications', value: summary.unread_notifications, note: 'Updates awaiting your review' },
+  ];
+  return <div className="overview-page"><div className="page-header"><div><h1 className="page-title">My dashboard</h1><p className="overview-subtitle">Your tasks, attendance and leave at a glance.</p></div><div className="overview-actions"><Link className="btn btn-secondary" to="/employee/assist?prompt=Summarize%20my%20workspace">Ask my assistant</Link><button className="btn btn-secondary" onClick={load}>Refresh</button><Link className="btn btn-primary" to="/employee/tasks">My tasks</Link></div></div>
+    {error && <p className="employee-form-error" role="alert">{error}</p>}
+    {!data ? <div className="overview-panel">{error ? 'Dashboard data is unavailable.' : 'Loading dashboard…'}</div> : <div className="overview-stack"><MetricGrid items={metrics} />
+      <Panel title="Today’s attendance" description="Record the start and end of your workday"><div className="overview-clock"><div>{attendanceError ? <p role="alert">{attendanceError}</p> : !attendance ? 'Loading attendance…' : attendance.is_clocked_in ? `Clocked in${attendance.clock_in_time ? ` at ${new Date(attendance.clock_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}` : attendance.clock_out_time ? 'Clocked out for today' : 'Not clocked in'}</div><div className="overview-actions"><Link className="btn btn-secondary" to="/employee/attendance-history">History & corrections</Link><button className="btn btn-primary" onClick={clock} disabled={saving || !attendance || !!attendanceError || !!attendance?.clock_out_time}>{saving ? 'Saving…' : attendance?.is_clocked_in ? 'Clock out' : attendance?.clock_out_time ? 'Clocked out' : 'Clock in'}</button></div></div></Panel>
+      <div className="overview-chart-grid"><StatusChart title="My tasks by status" description="Current status of your assigned tasks" data={countStatuses(data.tasks, ['TODO', 'IN_PROGRESS', 'REVIEW', 'COMPLETED', 'CANCELLED'])} /><Panel title="Quick access" description="Your employee workspace"><div className="overview-actions"><Link className="btn btn-secondary" to="/employee/leaves">Request leave</Link><Link className="btn btn-secondary" to="/employee/performance">My performance</Link><Link className="btn btn-secondary" to="/employee/payslip">Payslips</Link><Link className="btn btn-secondary" to="/employee/profile">Profile</Link></div></Panel></div>
+    </div>}
+  </div>;
+}

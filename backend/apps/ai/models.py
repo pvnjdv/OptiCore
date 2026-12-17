@@ -10,9 +10,15 @@ class ChatMessage(models.Model):
     response = models.TextField()
     timestamp = models.DateTimeField(auto_now_add=True)
     is_ai_response = models.BooleanField(default=True)
+    sources = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['-timestamp']
 
     def __str__(self):
-        return f"{self.user.username}: {self.message[:50]}..."
+        return f"{self.user.email}: {self.message[:50]}..."
+
+
+class AgentSettings(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='agent_settings')
+    name = models.CharField(max_length=80, blank=True)

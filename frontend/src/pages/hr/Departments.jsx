@@ -1,318 +1,57 @@
-import React, { useState, useEffect } from 'react';
-import api from '../../services/api';
+import React, { useEffect, useState } from 'react';
+import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
+import api from '../../services/api';
 
-const Departments = () => {
+export default function Departments() {
   const [departments, setDepartments] = useState([]);
-  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editingDepartment, setEditingDepartment] = useState(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    head: ''
-  });
-
-  useEffect(() => {
-    fetchDepartments();
-    fetchEmployees();
-  }, []);
-
-  const fetchDepartments = async () => {
+  const [editing, setEditing] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', description: '' });
+  const load = async () => {
+    try { const response = await api.get('/departments/'); setDepartments(response.results || response); }
+    catch { toast.error('Could not load departments.'); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
+  const showForm = department => {
+    setEditing(department);
+    setForm({ name: department?.name || '', description: department?.description || '' });
+    setOpen(true);
+  };
+  const save = async event => {
+    event.preventDefault();
     try {
-      setLoading(true);
-      const response = await api.get('/departments/');
-      const departmentsList = response.results || response || [];
-      setDepartments(departmentsList);
-    } catch (error) {
-      console.error('Error fetching departments:', error);
-      toast.error('Failed to fetch departments');
-      setDepartments([]);
-    } finally {
-      setLoading(false);
-    }
+      const data = { name: form.name.trim(), description: form.description.trim() };
+      if (editing) await api.patch(`/departments/${editing.id}/`, data);
+      else await api.post('/departments/', data);
+      setOpen(false); toast.success(editing ? 'Department updated.' : 'Department created.'); await load();
+    } catch { toast.error('Could not save department.'); }
   };
-
-  const fetchEmployees = async () => {
-    try {
-      const response = await api.get('/employees/');
-      const employeesList = response.results || response || [];
-      setEmployees(employeesList);
-    } catch (error) {
-      console.error('Error fetching employees:', error);
-      setEmployees([]);
-    }
+  const remove = async department => {
+    if (!window.confirm(`Delete ${department.name}? Employees will no longer be assigned to it.`)) return;
+    try { await api.delete(`/departments/${department.id}/`); toast.success('Department deleted.'); await load(); }
+    catch { toast.error('Could not delete department.'); }
   };
-
-  const handleAddDepartment = () => {
-    setEditingDepartment(null);
-    setFormData({ name: '', description: '', head: '' });
-    setShowModal(true);
-  };
-
-  const handleEditDepartment = (department) => {
-    setEditingDepartment(department);
-    setFormData({
-      name: department.name,
-      description: department.description || '',
-      head: department.head || ''
-    });
-    setShowModal(true);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    if (!formData.name.trim()) {
-      toast.error('Department name is required');
-      return;
-    }
-
-    try {
-      const submitData = {
-        name: formData.name.trim(),
-        description: formData.description.trim(),
-        head: formData.head || null
-      };
-
-      if (editingDepartment) {
-        // Update existing department
-        await api.put(`/departments/${editingDepartment.id}/`, submitData);
-        toast.success('Department updated successfully');
-      } else {
-        // Create new department
-        await api.post('/departments/', submitData);
-        toast.success('Department created successfully');
-      }
-      
-      setShowModal(false);
-      fetchDepartments();
-    } catch (error) {
-      console.error('Error saving department:', error);
-      const errorMessage = error.response?.data?.message || 
-                          error.response?.data?.detail ||
-                          'Failed to save department';
-      toast.error(errorMessage);
-    }
-  };
-
-  const handleDeleteDepartment = async (departmentId) => {
-    if (!window.confirm('Are you sure you want to delete this department?')) {
-      return;
-    }
-
-    try {
-      await api.delete(`/departments/${departmentId}/`);
-      toast.success('Department deleted successfully');
-      fetchDepartments();
-    } catch (error) {
-      console.error('Error deleting department:', error);
-      const errorMessage = error.response?.data?.message || 
-                          error.response?.data?.detail ||
-                          'Failed to delete department';
-      toast.error(errorMessage);
-    }
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  if (loading) {
-    return (
-      <div>
-        <div className="page-header">
-          <h1 className="page-title">Department Management</h1>
-        </div>
-        <div className="page-content">
-          <div className="d-flex justify-content-center align-items-center" style={{ height: '400px' }}>
-            <div className="text-center">
-              <div className="spinner-border text-primary" role="status">
-                <span className="visually-hidden">Loading...</span>
-              </div>
-              <p className="mt-2">Loading departments...</p>
-            </div>
+  return <div>
+    <div className="page-header"><h1 className="page-title">Departments</h1><button className="btn btn-primary" onClick={() => showForm(null)}>Create department</button></div>
+    <div className="page-content">
+      {loading ? <p>Loading departments…</p> : !departments.length ? <p>No departments yet.</p> :
+        <div className="department-grid">{departments.map(department => <article className="department-tile" key={department.id}>
+          <h2>{department.name}</h2><p>{department.description || 'No description provided.'}</p>
+          <small>{department.employee_count} employees</small><div className="department-actions">
+            <button className="icon-action" aria-label={`Edit ${department.name}`} title="Edit department" onClick={() => showForm(department)}><PencilSquareIcon /></button>
+            <button className="btn btn-secondary" onClick={() => remove(department)}>Delete</button>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <div className="page-header">
-        <h1 className="page-title">Department Management</h1>
-        <button className="btn btn-primary" onClick={handleAddDepartment}>
-          <i className="fas fa-plus me-1"></i>
-          Add Department
-        </button>
-      </div>
-      <div className="page-content">
-        <div className="card">
-          <div className="card-header d-flex justify-content-between align-items-center">
-            <span>All Departments</span>
-            <button className="btn btn-secondary btn-sm" onClick={fetchDepartments}>
-              <i className="fas fa-sync-alt me-1"></i>
-              Refresh
-            </button>
-          </div>
-          <div className="card-body">
-            {departments.length === 0 ? (
-              <div className="text-center py-4">
-                <i className="fas fa-building fa-3x text-muted mb-3"></i>
-                <h5 className="text-muted">No Departments Found</h5>
-                <p className="text-muted">Start by creating your first department.</p>
-                <button className="btn btn-primary" onClick={handleAddDepartment}>
-                  <i className="fas fa-plus me-1"></i>
-                  Add Department
-                </button>
-              </div>
-            ) : (
-              <div style={{ 
-                display: 'grid', 
-                gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', 
-                gap: '1.5rem' 
-              }}>
-                {departments.map((department) => (
-                  <div key={department.id} className="card">
-                    <div className="card-body">
-                      <div className="d-flex justify-content-between align-items-start mb-2">
-                        <h3 className="mb-0">{department.name}</h3>
-                        <div className="d-flex gap-2">
-                          <button 
-                            className="btn btn-sm btn-outline-primary" 
-                            onClick={() => handleEditDepartment(department)}
-                            title="Edit Department"
-                          >
-                            <i className="fas fa-edit"></i>
-                          </button>
-                          <button 
-                            className="btn btn-sm btn-outline-danger" 
-                            onClick={() => handleDeleteDepartment(department.id)}
-                            title="Delete Department"
-                          >
-                            <i className="fas fa-trash"></i>
-                          </button>
-                        </div>
-                      </div>
-                      
-                      {department.description && (
-                        <p className="text-muted mb-3">{department.description}</p>
-                      )}
-                      
-                      <div className="mb-2">
-                        <strong>Employees:</strong> 
-                        <span className="badge bg-primary ms-2">{department.employee_count}</span>
-                      </div>
-                      
-                      <div>
-                        <strong>Head:</strong> 
-                        <span className="ms-2">
-                          {department.head_name || 'Not assigned'}
-                        </span>
-                      </div>
-                      
-                      <div className="mt-2">
-                        <small className="text-muted">
-                          Created: {new Date(department.created_at).toLocaleDateString()}
-                        </small>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Add/Edit Department Modal */}
-      {showModal && (
-        <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title">
-                  {editingDepartment ? 'Edit Department' : 'Add New Department'}
-                </h5>
-                <button 
-                  type="button" 
-                  className="btn-close" 
-                  onClick={() => setShowModal(false)}
-                ></button>
-              </div>
-              <form onSubmit={handleSubmit}>
-                <div className="modal-body">
-                  <div className="mb-3">
-                    <label htmlFor="name" className="form-label">Department Name *</label>
-                    <input 
-                      type="text" 
-                      className="form-control" 
-                      id="name"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleInputChange}
-                      required
-                      placeholder="Enter department name"
-                    />
-                  </div>
-                  
-                  <div className="mb-3">
-                    <label htmlFor="description" className="form-label">Description</label>
-                    <textarea 
-                      className="form-control" 
-                      id="description"
-                      name="description"
-                      value={formData.description}
-                      onChange={handleInputChange}
-                      rows="3"
-                      placeholder="Enter department description"
-                    ></textarea>
-                  </div>
-                  
-                  <div className="mb-3">
-                    <label htmlFor="head" className="form-label">Department Head</label>
-                    <select 
-                      className="form-control" 
-                      id="head"
-                      name="head"
-                      value={formData.head}
-                      onChange={handleInputChange}
-                    >
-                      <option value="">Select department head</option>
-                      {employees.map((employee) => (
-                        <option key={employee.id} value={employee.id}>
-                          {employee.user_details?.first_name} {employee.user_details?.last_name} 
-                          ({employee.employee_id})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button 
-                    type="button" 
-                    className="btn btn-secondary" 
-                    onClick={() => setShowModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    {editingDepartment ? 'Update' : 'Create'} Department
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+        </article>)}</div>}
     </div>
-  );
-};
-
-export default Departments;
+    {open && <div className="modal-overlay" role="presentation"><div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="department-form-title">
+      <div className="modal-header"><h2 id="department-form-title">{editing ? 'Edit department' : 'Create department'}</h2><button type="button" className="modal-close" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
+      <form onSubmit={save}><label className="form-label" htmlFor="department-name">Department name *</label><input id="department-name" className="form-control" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required maxLength={100} />
+        <label className="form-label department-description-label" htmlFor="department-description">Description</label><textarea id="department-description" className="form-control" rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+        <div className="modal-actions"><button className="btn btn-secondary" type="button" onClick={() => setOpen(false)}>Cancel</button><button className="btn btn-primary" type="submit">{editing ? 'Save changes' : 'Create department'}</button></div>
+      </form>
+    </div></div>}
+  </div>;
+}

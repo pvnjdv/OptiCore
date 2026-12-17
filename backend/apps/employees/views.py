@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.parsers import MultiPartParser, FormParser
-from .models import Employee, Department, EmployeeDocument
+from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
 from .serializers import (
     EmployeeSerializer, 
     EmployeeCreateSerializer,
@@ -12,12 +12,32 @@ from .serializers import (
     DepartmentSerializer,
     EmployeeUpdateSerializer,
     EmployeeDocumentSerializer,
-    EmployeeDocumentCreateSerializer
+    EmployeeDocumentCreateSerializer,
+    FormOptionSerializer,
 )
 from .nlp_search import parse_nl_query, build_search_filters
 from django.db.models import Q
+from django.db import transaction
 from datetime import date
 from core.permissions import IsHROrAdmin, IsManagerOrAbove, IsOwnerOrHR
+
+
+class FormOptionViewSet(viewsets.ModelViewSet):
+    serializer_class = FormOptionSerializer
+    queryset = FormOption.objects.all()
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']
+    filterset_fields = ['category']
+    filter_backends = [DjangoFilterBackend]
+
+    def get_permissions(self):
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsHROrAdmin()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        user = self.request.user
+        if (user.role == 'ADMIN_HR' or user.is_superuser) and (self.action not in ('list', 'retrieve') or self.request.query_params.get('include_inactive') == 'true'):
+            return qs
+        return qs.filter(is_active=True)
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):
@@ -49,14 +69,22 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     search_fields = ['user__first_name', 'user__last_name', 'user__email', 'employee_id', 'position']
     ordering_fields = ['employee_id', 'user__first_name', 'hire_date']
     ordering = ['employee_id']
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.user.role == 'EMPLOYEE':
+            return queryset.filter(user=self.request.user)
+        if self.request.user.role == 'MANAGER':
+            return queryset.filter(Q(manager__user=self.request.user) | Q(user=self.request.user))
+        return queryset
     
     def get_permissions(self):
         """Set permissions based on action"""
-        if self.action in ['create', 'destroy']:
+        if self.action in ['create', 'destroy', 'terminate', 'reset_password']:
             permission_classes = [IsHROrAdmin]
         elif self.action in ['update', 'partial_update']:
             permission_classes = [IsHROrAdmin]
-        elif self.action in ['list']:
+        elif self.action in ['list', 'nlp_search', 'subordinates']:
             # HR and Managers can view all employees
             permission_classes = [IsManagerOrAbove]
         else:
@@ -82,6 +110,48 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
         except Employee.DoesNotExist:
             return Response({'error': 'Employee profile not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    @action(detail=True, methods=['post'])
+    def reset_password(self, request, pk=None):
+        from django.conf import settings
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        employee = self.get_object()
+        if employee.user.email.lower() == settings.ADMIN_EMAIL.lower():
+            return Response({'detail': 'The configured admin password is managed in the environment.'}, status=status.HTTP_400_BAD_REQUEST)
+        password = request.data.get('temporary_password')
+        if not isinstance(password, str) or not password:
+            return Response({'detail': 'A temporary password is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(password, employee.user)
+        except DjangoValidationError as exc:
+            return Response({'detail': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        employee.user.set_password(password)
+        employee.user.must_change_password = True
+        employee.user.save(update_fields=['password', 'must_change_password'])
+        return Response({'detail': 'Temporary password set. The employee must change it at login.'})
+
+    @action(detail=True, methods=['get', 'post'])
+    def onboarding(self, request, pk=None):
+        employee = self.get_object()
+        if request.method == 'POST':
+            if not (request.user.role == 'ADMIN_HR' or request.user.is_superuser):
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied('Only HR can update onboarding.')
+            if request.data.get('initialize') is True:
+                for title in ('Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding'):
+                    OnboardingItem.objects.get_or_create(employee=employee, title=title)
+            else:
+                item = employee.onboarding_items.filter(pk=request.data.get('id')).first()
+                completed = request.data.get('completed')
+                if not item or not isinstance(completed, bool):
+                    return Response({'detail': 'A checklist item and completion state are required.'}, status=status.HTTP_400_BAD_REQUEST)
+                item.completed = completed
+                item.updated_by = request.user
+                item.save()
+        return Response([{'id': item.id, 'title': item.title, 'completed': item.completed,
+                          'updated_at': item.updated_at, 'updated_by': item.updated_by.get_full_name() if item.updated_by else None}
+                         for item in employee.onboarding_items.select_related('updated_by')])
     
     @action(detail=False, methods=['put', 'patch'])
     def update_profile(self, request):
@@ -97,6 +167,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Employee profile not found'}, status=status.HTTP_404_NOT_FOUND)
     
     @action(detail=True, methods=['post'], permission_classes=[IsHROrAdmin])
+    @transaction.atomic
     def terminate(self, request, pk=None):
         """Terminate an employee"""
         employee = self.get_object()
@@ -109,6 +180,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         employee.status = 'TERMINATED'
         employee.termination_date = termination_date
         employee.save()
+        employee.user.is_active = False
+        employee.user.save(update_fields=['is_active'])
         
         # Create notification
         from apps.notifications.models import Notification
@@ -149,6 +222,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         filters = build_search_filters(parsed)
 
         qs = Employee.objects.select_related('user', 'department').prefetch_related('projects').filter(status='ACTIVE')
+        if request.user.role == 'MANAGER':
+            qs = qs.filter(manager__user=request.user)
 
         # Role filter
         if filters.get('role_keyword'):
@@ -254,8 +329,10 @@ class EmployeeDocumentViewSet(viewsets.ModelViewSet):
         user = self.request.user
         base_queryset = super().get_queryset()
 
-        if user.role in ['ADMIN_HR', 'MANAGER']:
+        if user.role == 'ADMIN_HR':
             return base_queryset
+        if user.role == 'MANAGER':
+            return base_queryset.filter(Q(employee__manager__user=user) | Q(employee__user=user))
 
         if hasattr(user, 'employee'):
             return base_queryset.filter(employee=user.employee)
@@ -271,3 +348,14 @@ class EmployeeDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(uploaded_by=self.request.user)
+
+    @action(detail=True, methods=['get'])
+    def download(self, request, pk=None):
+        from django.http import FileResponse, Http404
+        document = self.get_object()
+        if not document.document_file:
+            raise Http404
+        try:
+            return FileResponse(document.document_file.open('rb'), as_attachment=True, filename=document.document_file.name.rsplit('/', 1)[-1])
+        except FileNotFoundError:
+            raise Http404

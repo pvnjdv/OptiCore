@@ -107,6 +107,7 @@ celerybeat.pid
 .venv
 env/
 venv/
+venv_test/
 ENV/
 env.bak/
 venv.bak/
@@ -311,3 +312,8 @@ yarn.lock
 # ignore generated/static and uploaded files
 backend/staticfiles/
 backend/media/
+backend/stub/*.sqlite3
+backend/stub/*.sqlite3-journal
+backend/stub/task_attachments/
+backend/stub/employee_documents/
+backend/private_uploads/

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { getAllPages } from '../../services/pagination';
 
 const Payslip = () => {
   const [payslips, setPayslips] = useState([]);
@@ -15,8 +16,8 @@ const Payslip = () => {
   const fetchPayslips = async () => {
     setLoading(true);
     try {
-      const response = await api.get('/payroll/payslips/');
-      setPayslips(response.results || response.data || []);
+      const response = await getAllPages('/payroll/payslips/');
+      setPayslips(response);
     } catch (error) {
       console.error('Error fetching payslips:', error);
     } finally {
@@ -44,8 +45,8 @@ const Payslip = () => {
 
   const handleViewPayslip = (payslip) => {
     setCurrentPayslip(payslip);
-    setSelectedYear(payslip.payroll_run?.year || new Date().getFullYear());
-    setSelectedMonth(payslip.payroll_run?.month || new Date().getMonth() + 1);
+    const [year, month] = (payslip.payroll_period || '').split('-').map(Number);
+    if (year && month) { setSelectedYear(year); setSelectedMonth(month); }
   };
 
   const handleSearchPayslip = () => {
@@ -60,8 +61,14 @@ const Payslip = () => {
   };
 
   const formatMonth = (month, year) => {
+    if (!month || !year) return 'Period unavailable';
     const date = new Date(year, month - 1);
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  };
+
+  const formatPeriod = payslip => {
+    const [year, month] = (payslip.payroll_period || '').split('-').map(Number);
+    return formatMonth(month, year);
   };
 
   const renderPayslipDetails = () => {
@@ -82,7 +89,7 @@ const Payslip = () => {
       <div className="card" style={{ marginTop: '1rem' }}>
         <div className="card-header" style={{ backgroundColor: '#f8f9fa', borderBottom: '2px solid #dee2e6' }}>
           <h4 style={{ margin: 0, color: '#495057' }}>
-            💰 Payslip - {formatMonth(currentPayslip.payroll_run?.month, currentPayslip.payroll_run?.year)}
+            Payslip - {formatPeriod(currentPayslip)}
           </h4>
         </div>
         <div className="card-body">
@@ -93,7 +100,7 @@ const Payslip = () => {
                 Employee Information
               </h6>
               <p><strong>Name:</strong> {currentPayslip.employee_name}</p>
-              <p><strong>Pay Period:</strong> {formatMonth(currentPayslip.payroll_run?.month, currentPayslip.payroll_run?.year)}</p>
+              <p><strong>Pay Period:</strong> {formatPeriod(currentPayslip)}</p>
               <p><strong>Generated:</strong> {new Date(currentPayslip.generated_at).toLocaleDateString()}</p>
             </div>
 
@@ -272,7 +279,7 @@ const Payslip = () => {
                   <tbody>
                     {payslips.map((payslip, index) => (
                       <tr key={index}>
-                        <td>{formatMonth(payslip.payroll_run?.month, payslip.payroll_run?.year)}</td>
+                        <td>{formatPeriod(payslip)}</td>
                         <td style={{ color: '#27ae60', fontWeight: 'bold' }}>{formatCurrency(payslip.gross_salary)}</td>
                         <td style={{ color: '#e74c3c' }}>{formatCurrency(payslip.total_deductions)}</td>
                         <td style={{ color: '#2c3e50', fontWeight: 'bold' }}>{formatCurrency(payslip.net_salary)}</td>

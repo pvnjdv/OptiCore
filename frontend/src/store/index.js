@@ -4,7 +4,6 @@ import employeeSlice from './slices/employeeSlice'
 import departmentSlice from './slices/departmentSlice'
 import projectSlice from './slices/projectSlice'
 import taskSlice from './slices/taskSlice'
-import attendanceSlice from './slices/attendanceSlice'
 import leaveSlice from './slices/leaveSlice'
 import payrollSlice from './slices/payrollSlice'
 import notificationSlice from './slices/notificationSlice'
@@ -16,7 +15,6 @@ export const store = configureStore({
     department: departmentSlice,
     project: projectSlice,
     task: taskSlice,
-    attendance: attendanceSlice,
     leave: leaveSlice,
     payroll: payrollSlice,
     notification: notificationSlice,

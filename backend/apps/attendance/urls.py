@@ -5,6 +5,7 @@ from . import views
 router = DefaultRouter()
 router.register('attendance', views.AttendanceRecordViewSet, basename='attendance')
 router.register('attendance-settings', views.AttendanceSettingsViewSet, basename='attendance-settings')
+router.register('attendance-corrections', views.AttendanceCorrectionViewSet, basename='attendance-corrections')
 
 # Additional URL patterns for specific endpoints
 urlpatterns = [

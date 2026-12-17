@@ -25,6 +25,12 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
     search_fields = ['employee__user__first_name', 'employee__user__last_name', 'employee__employee_id']
     ordering_fields = ['date', 'clock_in_time', 'clock_out_time', 'total_hours']
     ordering = ['-date', '-clock_in_time']
+
+    def get_permissions(self):
+        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+            from core.permissions import IsHROrAdmin
+            return [IsHROrAdmin()]
+        return [permissions.IsAuthenticated()]
     
     def get_queryset(self):
         """Filter queryset based on user permissions"""
@@ -32,8 +38,10 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         
         # If user is an employee, only show their own records
-        if hasattr(user, 'employee') and user.role == 'EMPLOYEE':
-            queryset = queryset.filter(employee=user.employee)
+        if user.role == 'EMPLOYEE':
+            queryset = queryset.filter(employee__user=user)
+        elif user.role == 'MANAGER':
+            queryset = queryset.filter(Q(employee__manager__user=user) | Q(employee__user=user))
         
         return queryset
     
@@ -125,7 +133,7 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         
         try:
             today = date.today()
-            attendance = AttendanceRecord.objects.get(
+            attendance = self.get_queryset().get(
                 employee_id=employee_id,
                 date=today
             )
@@ -243,19 +251,20 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         today = date.today()
         
         # Overall statistics
-        total_employees = AttendanceRecord.objects.filter(date=today).count()
-        present = AttendanceRecord.objects.filter(
+        today_records = self.get_queryset().filter(date=today)
+        total_employees = today_records.count()
+        present = today_records.filter(
             date=today, 
             status__in=['PRESENT', 'LATE', 'OVERTIME']
         ).count()
-        clocked_in = AttendanceRecord.objects.filter(
+        clocked_in = today_records.filter(
             date=today,
             clock_in_time__isnull=False,
             clock_out_time__isnull=True
         ).count()
         
         # Recent clock-ins (last 10)
-        recent_clockins = AttendanceRecord.objects.filter(
+        recent_clockins = today_records.filter(
             date=today,
             clock_in_time__isnull=False
         ).select_related('employee__user').order_by('-clock_in_time')[:10]
@@ -285,8 +294,8 @@ class AttendanceSettingsViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         """Only HR admin can modify settings"""
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            self.permission_classes = [permissions.IsAuthenticated]
-            # Add custom permission check for HR admin
+            from core.permissions import IsHROrAdmin
+            self.permission_classes = [IsHROrAdmin]
         return super().get_permissions()
     
     @action(detail=False, methods=['get'])
@@ -304,3 +313,67 @@ class AttendanceSettingsViewSet(viewsets.ModelViewSet):
 class AttendanceViewSet(AttendanceRecordViewSet):
     """Backward compatibility alias"""
     pass
+
+
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from apps.notifications.models import Notification
+from apps.authentication.models import User
+from .models import AttendanceCorrection
+from .serializers import AttendanceCorrectionSerializer
+
+
+class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
+    serializer_class = AttendanceCorrectionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_queryset(self):
+        qs = AttendanceCorrection.objects.select_related('employee__user', 'employee__manager', 'reviewed_by').order_by('-created_at')
+        user = self.request.user
+        if user.role == 'ADMIN_HR' or user.is_superuser:
+            return qs
+        if user.role == 'MANAGER':
+            return qs.filter(Q(employee__manager__user=user) | Q(employee__user=user))
+        return qs.filter(employee__user=user)
+
+    def perform_create(self, serializer):
+        employee = getattr(self.request.user, 'employee', None)
+        if not employee:
+            raise ValidationError('Employee profile required.')
+        correction = serializer.save(employee=employee)
+        recipients = set(User.objects.filter(role='ADMIN_HR', is_active=True).values_list('id', flat=True))
+        if employee.manager_id:
+            recipients.add(employee.manager.user_id)
+        recipients.discard(self.request.user.id)
+        Notification.objects.bulk_create([Notification(recipient_id=pk, sender=self.request.user,
+            title='Attendance correction requested', message=f'{employee.user.get_full_name()} requested a correction for {correction.date}.', notification_type='INFO') for pk in recipients])
+
+    @action(detail=True, methods=['post'])
+    def review(self, request, pk=None):
+        correction = self.get_object()
+        user = request.user
+        if not (user.role == 'ADMIN_HR' or user.is_superuser or
+                (user.role == 'MANAGER' and correction.employee.manager_id and correction.employee.manager.user_id == user.id)):
+            raise PermissionDenied('Only HR or the employee’s manager may review this request.')
+        decision = request.data.get('decision')
+        if decision not in ('APPROVED', 'REJECTED'):
+            raise ValidationError({'decision': 'Choose APPROVED or REJECTED.'})
+        with transaction.atomic():
+            correction = AttendanceCorrection.objects.select_for_update().get(pk=correction.pk)
+            if correction.status != 'PENDING':
+                raise ValidationError('This request has already been reviewed.')
+            if decision == 'APPROVED':
+                record, _ = AttendanceRecord.objects.get_or_create(employee=correction.employee, date=correction.date)
+                record.clock_in_time = correction.proposed_clock_in
+                record.clock_out_time = correction.proposed_clock_out
+                record.total_hours = None
+                record.save()
+            correction.status = decision
+            correction.reviewed_by = user
+            correction.review_note = str(request.data.get('review_note', ''))[:2000]
+            correction.reviewed_at = timezone.now()
+            correction.save()
+            Notification.objects.create(recipient=correction.employee.user, sender=user,
+                title='Attendance correction reviewed', message=f'Your correction for {correction.date} was {decision.lower()}.', notification_type='INFO')
+        return Response(self.get_serializer(correction).data)

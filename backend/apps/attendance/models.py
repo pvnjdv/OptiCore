@@ -2,6 +2,7 @@ from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from apps.employees.models import Employee
 
 
@@ -85,7 +86,7 @@ class AttendanceRecord(models.Model):
     def calculate_total_hours(self):
         """Calculate and update total working hours"""
         if self.clock_in_time and self.clock_out_time:
-            self.total_hours = self.working_duration
+            self.total_hours = Decimal(str(self.working_duration))
             self.save(update_fields=['total_hours'])
         return self.total_hours
     
@@ -120,17 +121,6 @@ class AttendanceRecord(models.Model):
         # Calculate total hours
         self.calculate_total_hours()
         
-        # Determine status based on working hours
-        if self.total_hours >= 8:
-            self.status = 'PRESENT'
-            if self.total_hours > 8:
-                self.is_overtime = True
-                self.overtime_hours = self.total_hours - 8
-        elif self.total_hours >= 4:
-            self.status = 'PARTIAL'
-        else:
-            self.status = 'ABSENT'
-        
         self.save()
         return self
     
@@ -139,16 +129,19 @@ class AttendanceRecord(models.Model):
         if self.clock_in_time and self.clock_out_time and not self.total_hours:
             duration = self.clock_out_time - self.clock_in_time
             hours = duration.total_seconds() / 3600
-            self.total_hours = max(0, hours - float(self.break_duration))
+            self.total_hours = Decimal(str(max(0, hours - float(self.break_duration))))
         
         # Set status and overtime based on total hours
         if self.total_hours:
-            if self.total_hours >= 8:
+            settings = AttendanceSettings.get_settings()
+            total_hours = Decimal(str(self.total_hours))
+            overtime_threshold = Decimal(str(settings.overtime_threshold_hours))
+            standard_hours = Decimal(str(settings.standard_work_hours))
+            self.is_overtime = total_hours > overtime_threshold
+            self.overtime_hours = max(Decimal('0'), total_hours - overtime_threshold)
+            if total_hours >= standard_hours:
                 self.status = 'PRESENT'
-                if self.total_hours > 8:
-                    self.is_overtime = True
-                    self.overtime_hours = self.total_hours - 8
-            elif self.total_hours >= 4:
+            elif total_hours >= standard_hours / 2:
                 self.status = 'HALF_DAY'
             else:
                 self.status = 'EARLY_OUT'
@@ -217,3 +210,16 @@ class Attendance(AttendanceRecord):
     """Backward compatibility alias"""
     class Meta:
         proxy = True
+
+
+class AttendanceCorrection(models.Model):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='attendance_corrections')
+    date = models.DateField()
+    proposed_clock_in = models.DateTimeField()
+    proposed_clock_out = models.DateTimeField()
+    reason = models.TextField()
+    status = models.CharField(max_length=10, choices=[('PENDING', 'Pending'), ('APPROVED', 'Approved'), ('REJECTED', 'Rejected')], default='PENDING')
+    reviewed_by = models.ForeignKey('authentication.User', on_delete=models.SET_NULL, null=True, related_name='attendance_corrections_reviewed')
+    review_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)

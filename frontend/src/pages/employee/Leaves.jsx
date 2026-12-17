@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { getAllPages } from '../../services/pagination';
 
 const MyLeaves = () => {
   const [leaves, setLeaves] = useState([]);
+  const [leaveTypes, setLeaveTypes] = useState([]);
   const [leaveBalance, setLeaveBalance] = useState({
-    total: 25,
+    total: 0,
     used: 0,
-    remaining: 25
+    remaining: 0
   });
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -19,6 +21,8 @@ const MyLeaves = () => {
 
   useEffect(() => {
     fetchLeaves();
+    fetchLeaveBalance();
+    getAllPages('/leaves/leave-types/').then(data => setLeaveTypes(data.filter(type => type.is_active))).catch(() => setLeaveTypes([]));
   }, []);
 
   // Recalculate leave balance when leaves data changes
@@ -32,7 +36,7 @@ const MyLeaves = () => {
     try {
       // Add timestamp to prevent caching
       const timestamp = new Date().getTime();
-      const response = await api.get(`/leaves/leave-requests/?t=${timestamp}`);
+      const response = await getAllPages(`/leaves/leave-requests/?t=${timestamp}`);
       console.log('Leave requests response:', response);
       
       // The API service returns response.data, so we should have the pagination structure directly
@@ -72,11 +76,7 @@ const MyLeaves = () => {
       const approvedLeaves = leaves.filter(leave => leave.status === 'APPROVED');
       const usedDays = approvedLeaves.reduce((total, leave) => total + (leave.days_requested || 0), 0);
       
-      setLeaveBalance({
-        total: 25,
-        used: usedDays,
-        remaining: 25 - usedDays
-      });
+      setLeaveBalance({ total: 0, used: usedDays, remaining: 0 });
     }
   };
 
@@ -154,7 +154,8 @@ const MyLeaves = () => {
     if (formData.start_date && formData.end_date) {
       const start = new Date(formData.start_date);
       const end = new Date(formData.end_date);
-      const diffTime = Math.abs(end - start);
+      const diffTime = end - start;
+      if (diffTime < 0) return 0;
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
       return diffDays;
     }
@@ -205,9 +206,10 @@ const MyLeaves = () => {
             </div>
           </div>
         </div>
+        <div className="card mb-6"><div className="card-header">Leave balance by type</div><div className="card-body table-responsive"><table className="table"><thead><tr><th>Type</th><th>Allowance</th><th>Used</th><th>Pending</th><th>Remaining</th></tr></thead><tbody>{(leaveBalance.types || []).map(type => <tr key={type.id}><td>{type.name}</td><td>{type.allowance}</td><td>{type.used}</td><td>{type.pending}</td><td>{type.remaining}</td></tr>)}</tbody></table><small>Pending requests have not yet been deducted from the remaining balance.</small></div></div>
         <div className="card">
           <div className="card-header">Leave History</div>
-          <div className="card-body">
+          <div className="card-body table-responsive">
             <table className="table">
               <thead>
                 <tr>
@@ -289,13 +291,9 @@ const MyLeaves = () => {
                     required
                   >
                     <option value="">Select leave type</option>
-                    <option value="1">Annual Leave</option>
-                    <option value="2">Sick Leave</option>
-                    <option value="3">Personal Leave</option>
-                    <option value="4">Maternity Leave</option>
-                    <option value="5">Paternity Leave</option>
-                    <option value="6">Emergency Leave</option>
+                    {leaveTypes.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
                   </select>
+                  {!leaveTypes.length && <small>No leave types are configured. Contact HR.</small>}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>

@@ -29,7 +29,7 @@ A comprehensive HR Management System built with Django REST Framework backend an
 **Backend:**
 - Django 4.2+
 - Django REST Framework
-- PostgreSQL
+- SQLite
 - JWT Authentication (djangorestframework-simplejwt)
 - Docker & Docker Compose
 
@@ -45,7 +45,7 @@ A comprehensive HR Management System built with Django REST Framework backend an
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   React App     │    │  Django API     │    │   PostgreSQL    │
+│   React App     │    │  Django API     │    │     SQLite      │
 │   (Frontend)    │◄──►│   (Backend)     │◄──►│   (Database)    │
 │                 │    │                 │    │                 │
 │ • HR Dashboard  │    │ • REST API      │    │ • User Models   │
@@ -76,6 +76,17 @@ A comprehensive HR Management System built with Django REST Framework backend an
 
 #### Apply migrations (if not already done):
 - python manage.py migrate
+
+#### Configure the temporary admin login:
+- Copy `backend/.env.example` to `backend/.env` if needed.
+- Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `backend/.env`. The admin user is created on first login. Employees created by an admin can sign in with their email and temporary password and must choose a new password before continuing.
+
+#### Scheduled reports
+- Run `python manage.py run_scheduled_reports` from `backend/` with an external scheduler to process due reports.
+
+#### Demo data
+- Set `USE_STUB=True` and `STUB_DATA_LINK=stub/data.json` in `backend/.env`, then run `python stub/load.py` from `backend/`. Demo mode uses a separate database in `backend/stub`.
+- Set `USE_STUB=False` and restart to return to the normal database. See [demo instructions](backend/stub/README.md) for sample login details.
 
 #### Start the Django development server:
 - python manage.py runserver

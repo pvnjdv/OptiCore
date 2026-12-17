@@ -14,6 +14,10 @@ import os
 import numpy as np
 import pandas as pd
 from pathlib import Path
+from core.permissions import IsManagerOrAbove
+from rest_framework.exceptions import PermissionDenied
+from apps.notifications.models import Notification
+from apps.authentication.models import User
 
 
 class GoalViewSet(viewsets.ModelViewSet):
@@ -23,9 +27,28 @@ class GoalViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_staff or user.is_superuser:
+        if user.is_staff or user.is_superuser or user.role == 'ADMIN_HR':
             return Goal.objects.all()
+        if user.role == 'MANAGER':
+            return Goal.objects.filter(owner__employee__manager__user=user)
         return Goal.objects.filter(owner=user)
+
+    def _check_owner(self, owner):
+        user = self.request.user
+        if user.role == 'ADMIN_HR' or user.is_superuser:
+            return
+        if user.role == 'MANAGER' and hasattr(owner, 'employee') and owner.employee.manager_id == getattr(getattr(user, 'employee', None), 'id', None):
+            return
+        if owner != user:
+            raise PermissionDenied('You cannot manage goals for this employee.')
+
+    def perform_create(self, serializer):
+        self._check_owner(serializer.validated_data['owner'])
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._check_owner(serializer.validated_data.get('owner', serializer.instance.owner))
+        serializer.save()
 
     @action(detail=True, methods=['post'])
     def update_progress(self, request, pk=None):
@@ -38,6 +61,12 @@ class GoalViewSet(viewsets.ModelViewSet):
             if 'status' in request.data:
                 goal.status = request.data['status']
             goal.save()
+            recipients = set(User.objects.filter(role='ADMIN_HR', is_active=True).values_list('id', flat=True))
+            if hasattr(goal.owner, 'employee') and goal.owner.employee.manager_id:
+                recipients.add(goal.owner.employee.manager.user_id)
+            recipients.discard(request.user.id)
+            Notification.objects.bulk_create([Notification(recipient_id=user_id, sender=request.user,
+                title='Goal progress updated', message=f'{goal.owner.get_full_name()}: {goal.title} is now {goal.progress_value} {goal.unit}.', notification_type='INFO') for user_id in recipients])
             return Response(self.get_serializer(goal).data)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -48,16 +77,33 @@ class ReviewViewSet(viewsets.ModelViewSet):
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_permissions(self):
+        return [IsAuthenticated()] if self.action in ('list', 'retrieve') else [IsManagerOrAbove()]
+
     def get_queryset(self):
         user = self.request.user
-        if user.is_staff or user.is_superuser or getattr(user, 'role', None) in ('ADMIN_HR', 'MANAGER'):
+        if user.is_staff or user.is_superuser or user.role == 'ADMIN_HR':
             return Review.objects.all()
+        if user.role == 'MANAGER':
+            return Review.objects.filter(employee__employee__manager__user=user)
         return Review.objects.filter(employee=user)
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        employee = serializer.validated_data['employee']
+        if user.role == 'MANAGER' and (not hasattr(employee, 'employee') or employee.employee.manager_id != getattr(getattr(user, 'employee', None), 'id', None)):
+            raise PermissionDenied('Managers can review only their direct reports.')
+        serializer.save(reviewer=user)
 
     @action(detail=True, methods=['post'])
     def submit(self, request, pk=None):
         review = self.get_object()
         review.submit()
+        recipients = set(User.objects.filter(role='ADMIN_HR', is_active=True).values_list('id', flat=True))
+        recipients.add(review.employee_id)
+        recipients.discard(request.user.id)
+        Notification.objects.bulk_create([Notification(recipient_id=user_id, sender=request.user,
+            title='Performance review submitted', message=f'A review for {review.employee.get_full_name()} has been submitted.', notification_type='INFO') for user_id in recipients])
         return Response({'detail': 'submitted'})
 
     @action(detail=True, methods=['post'])

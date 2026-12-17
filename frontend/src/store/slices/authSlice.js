@@ -24,7 +24,6 @@ export const login = createAsyncThunk(
       
       return response
     } catch (error) {
-      console.error('Login error:', error)
       const errorMessage = error.response?.data?.detail ||
                           error.response?.data?.message ||
                           error.response?.data?.non_field_errors?.[0] ||
@@ -35,29 +34,6 @@ export const login = createAsyncThunk(
   }
 )
 
-export const register = createAsyncThunk(
-  'auth/register',
-  async (userData, { rejectWithValue }) => {
-    try {
-      const response = await authService.register(userData)
-      const token = response.access || response.token
-      const refreshToken = response.refresh || response.refreshToken
-      
-      if (token) localStorage.setItem('token', token)
-      if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
-      
-      return response
-    } catch (error) {
-      console.error('Registration error:', error)
-      const errorMessage = error.response?.data?.detail ||
-                          error.response?.data?.message ||
-                          error.response?.data?.non_field_errors?.[0] ||
-                          error.message ||
-                          'Registration failed'
-      return rejectWithValue(errorMessage)
-    }
-  }
-)
 
 export const logout = createAsyncThunk(
   'auth/logout',
@@ -116,10 +92,13 @@ export const changePassword = createAsyncThunk(
   'auth/changePassword',
   async (passwordData, { rejectWithValue }) => {
     try {
-      await authService.changePassword(passwordData)
-      return true
+      const response = await authService.changePassword(passwordData)
+      localStorage.setItem('token', response.access)
+      localStorage.setItem('refreshToken', response.refresh)
+      return response
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Password change failed')
+      const detail = error.response?.data
+      return rejectWithValue(detail ? Object.values(detail).flat().join(' ') : 'Password change failed')
     }
   }
 )
@@ -168,22 +147,6 @@ const authSlice = createSlice({
         state.token = null
         state.error = action.payload
       })
-      // Register
-      .addCase(register.pending, (state) => {
-        state.isLoading = true
-        state.error = null
-      })
-      .addCase(register.fulfilled, (state, action) => {
-        state.isLoading = false
-        state.isAuthenticated = true
-        state.user = action.payload.user
-        state.token = action.payload.access || action.payload.token
-        state.error = null
-      })
-      .addCase(register.rejected, (state, action) => {
-        state.isLoading = false
-        state.error = action.payload
-      })
       // Logout
       .addCase(logout.fulfilled, (state) => {
         state.isAuthenticated = false
@@ -223,6 +186,11 @@ const authSlice = createSlice({
         state.error = action.payload
       })
       // Change password
+      .addCase(changePassword.fulfilled, (state, action) => {
+        state.user = action.payload.user
+        state.token = action.payload.access
+        state.error = null
+      })
       .addCase(changePassword.rejected, (state, action) => {
         state.error = action.payload
       })

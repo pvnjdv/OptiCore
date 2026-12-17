@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { Suspense, lazy, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Toaster } from 'react-hot-toast'
@@ -6,45 +6,53 @@ import { getCurrentUser } from './store/slices/authSlice'
 
 // Layout Components
 import Layout from './components/layout/Layout'
-import AuthLayout from './components/layout/AuthLayout'
 
 // Authentication Pages
 import Login from './pages/auth/Login'
-import Register from './pages/auth/Register'
+const ChangePassword = lazy(() => import('./pages/auth/ChangePassword'))
 
 // HR Pages
-import HRDashboard from './pages/hr/Dashboard'
-import Employees from './pages/hr/Employees'
-import HRPerformance from './pages/hr/Performance'
+const HRDashboard = lazy(() => import('./pages/hr/Dashboard'))
+const Employees = lazy(() => import('./pages/hr/Employees'))
+const HRPerformance = lazy(() => import('./pages/hr/Performance'))
 
 // Manager Pages
-import ManagerDashboard from './pages/manager/Dashboard'
-import ManagerPerformance from './pages/manager/Performance'
-import Departments from './pages/hr/Departments'
-import Leaves from './pages/hr/Leaves'
-import Attendance from './pages/hr/Attendance'
-import Payroll from './pages/hr/Payroll'
-import EmployeeApprovals from './pages/hr/EmployeeApprovals'
-import SkillAnalysis from './pages/hr/SkillAnalysis'
-import ScheduledReports from './pages/hr/ScheduledReports'
-import CustomReports from './pages/hr/CustomReports'
+const ManagerDashboard = lazy(() => import('./pages/manager/Dashboard'))
+const ManagerPerformance = lazy(() => import('./pages/manager/Performance'))
+const ManagerTeam = lazy(() => import('./pages/manager/Team'))
+const ManagerTasks = lazy(() => import('./pages/manager/Tasks'))
+const Departments = lazy(() => import('./pages/hr/Departments'))
+const Leaves = lazy(() => import('./pages/hr/Leaves'))
+const Payroll = lazy(() => import('./pages/hr/Payroll'))
+const SkillAnalysis = lazy(() => import('./pages/hr/SkillAnalysis'))
+const Reports = lazy(() => import('./pages/hr/Reports'))
+const Settings = lazy(() => import('./pages/hr/Settings'))
+const AdminProfile = lazy(() => import('./pages/hr/AdminProfile'))
+const AdminTasks = lazy(() => import('./pages/hr/Tasks'))
 
 // Employee Pages
-import EmployeeDashboard from './pages/employee/Dashboard'
-import EmployeePerformance from './pages/employee/Performance'
-import Profile from './pages/employee/Profile'
-import Tasks from './pages/employee/Tasks'
-import MyAttendance from './pages/employee/Attendance'
-import MyLeaves from './pages/employee/Leaves'
-import Payslip from './pages/employee/Payslip'
+const EmployeeDashboard = lazy(() => import('./pages/employee/Dashboard'))
+const EmployeePerformance = lazy(() => import('./pages/employee/Performance'))
+const Profile = lazy(() => import('./pages/employee/Profile'))
+const Tasks = lazy(() => import('./pages/employee/Tasks'))
+const MyLeaves = lazy(() => import('./pages/employee/Leaves'))
+const Payslip = lazy(() => import('./pages/employee/Payslip'))
+const AccountSettings = lazy(() => import('./pages/employee/AccountSettings'))
 
 // Shared Pages
-import NotFound from './pages/shared/NotFound'
-import Unauthorized from './pages/shared/Unauthorized'
+const NotFound = lazy(() => import('./pages/shared/NotFound'))
+const Unauthorized = lazy(() => import('./pages/shared/Unauthorized'))
+const Calendar = lazy(() => import('./pages/shared/Calendar'))
+const AttendanceHistory = lazy(() => import('./pages/shared/AttendanceHistory'))
+const EmployeeDetails = lazy(() => import('./pages/shared/EmployeeDetails'))
+const Documents = lazy(() => import('./pages/shared/Documents'))
 
 // Route Guards
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import RoleBasedRoute from './components/auth/RoleBasedRoute'
+
+const Assist = lazy(() => import('./pages/shared/Assist'))
+const Playground = lazy(() => import('./pages/shared/Playground'))
 
 function App() {
   const dispatch = useDispatch()
@@ -109,6 +117,7 @@ function App() {
         }}
       />
 
+      <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
       <Routes>
         {/* Public Routes */}
         <Route
@@ -121,18 +130,7 @@ function App() {
             )
           }
         />
-        <Route
-          path="/register"
-          element={
-            !isAuthenticated ? (
-              <AuthLayout>
-                <Register />
-              </AuthLayout>
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
+        <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
 
         {/* Protected Routes */}
         <Route
@@ -173,17 +171,23 @@ function App() {
               <RoleBasedRoute allowedRoles={['ADMIN_HR']}>
                 <Routes>
                   <Route path="dashboard" element={<HRDashboard />} />
+                  <Route path="assist" element={<Assist />} />
+                  <Route path="playground" element={<Playground />} />
+                  <Route path="calendar" element={<Calendar />} />
+                  <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="employees" element={<Employees />} />
+                  <Route path="employees/:id" element={<EmployeeDetails />} />
+                  <Route path="tasks" element={<AdminTasks />} />
                   <Route path="performance" element={<HRPerformance />} />
                   <Route path="skill-analysis" element={<SkillAnalysis />} />
                   <Route path="departments" element={<Departments />} />
                   <Route path="leaves" element={<Leaves />} />
-                  <Route path="attendance" element={<Attendance />} />
-                  <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="payroll" element={<Payroll />} />
-                  <Route path="employee-approvals" element={<EmployeeApprovals />} />
-                  <Route path="scheduled-reports" element={<ScheduledReports />} />
-                  <Route path="custom-reports" element={<CustomReports />} />
+                  <Route path="reports" element={<Reports />} />
+                  <Route path="scheduled-reports" element={<Navigate to="/hr/reports" replace />} />
+                  <Route path="custom-reports" element={<Navigate to="/hr/reports" replace />} />
+                  <Route path="settings" element={<Settings />} />
+                  <Route path="profile" element={<AdminProfile />} />
                 </Routes>
               </RoleBasedRoute>
             }
@@ -196,11 +200,17 @@ function App() {
               <RoleBasedRoute allowedRoles={['MANAGER']}>
                 <Routes>
                   <Route path="dashboard" element={<ManagerDashboard />} />
+                  <Route path="assist" element={<Assist />} />
+                  <Route path="playground" element={<Playground />} />
+                  <Route path="calendar" element={<Calendar />} />
+                  <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="performance" element={<ManagerPerformance />} />
-                  <Route path="employees" element={<Employees />} />
+                  <Route path="profile" element={<Profile />} />
+                  <Route path="settings" element={<AccountSettings />} />
+                  <Route path="employees" element={<ManagerTeam />} />
+                  <Route path="employees/:id" element={<EmployeeDetails />} />
+                  <Route path="tasks" element={<ManagerTasks />} />
                   <Route path="leaves" element={<Leaves />} />
-                  <Route path="attendance" element={<Attendance />} />
-                  <Route path="employee-approvals" element={<EmployeeApprovals />} />
                 </Routes>
               </RoleBasedRoute>
             }
@@ -219,11 +229,16 @@ function App() {
                 <RoleBasedRoute allowedRoles={['EMPLOYEE']}>
                   <Routes>
                     <Route path="dashboard" element={<EmployeeDashboard />} />
+                  <Route path="assist" element={<Assist />} />
+                    <Route path="calendar" element={<Calendar />} />
+                    <Route path="attendance-history" element={<AttendanceHistory />} />
+                    <Route path="performance" element={<EmployeePerformance />} />
                     <Route path="profile" element={<Profile />} />
+                    <Route path="settings" element={<AccountSettings />} />
                     <Route path="tasks" element={<Tasks />} />
-                    <Route path="attendance" element={<MyAttendance />} />
                     <Route path="leaves" element={<MyLeaves />} />
                     <Route path="payslip" element={<Payslip />} />
+                    <Route path="documents" element={<Documents />} />
                   </Routes>
                 </RoleBasedRoute>
               )
@@ -235,6 +250,7 @@ function App() {
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </div>
   )
 }

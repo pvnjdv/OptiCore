@@ -16,7 +16,7 @@ const Login = () => {
   
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading } = useSelector((state) => state.auth);
+  const { isLoading: loading } = useSelector((state) => state.auth);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -59,9 +59,7 @@ const Login = () => {
     }
 
     try {
-      console.log('Attempting login with:', { email: formData.email })
-      const result = await dispatch(login(formData)).unwrap();
-      console.log('Login successful:', result)
+      await dispatch(login(formData)).unwrap();
       toast.success('Login successful!');
       navigate('/');
     } catch (error) {
@@ -176,10 +174,6 @@ const Login = () => {
               <Link to="/terms" className="terms-link">Terms of Service</Link>{' '}
               and{' '}
               <Link to="/privacy" className="terms-link">Privacy Policy</Link>
-            </p>
-            <p className="signup-link">
-              Don't have an account?{' '}
-              <Link to="/register" className="signup-button">Sign Up</Link>
             </p>
           </div>
         </div>

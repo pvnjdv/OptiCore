@@ -5,14 +5,6 @@ DEBUG = True
 # Allow test server for development testing
 ALLOWED_HOSTS += ['testserver', '127.0.0.1', 'localhost']
 
-# Development database
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-
 # Development email backend
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 

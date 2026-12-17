@@ -203,8 +203,50 @@ class AttendanceSettingsSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ('created_at', 'updated_at')
 
+    def validate(self, attrs):
+        for field in ('standard_work_hours', 'overtime_threshold_hours'):
+            if field in attrs and not 0 < attrs[field] <= 24:
+                raise serializers.ValidationError({field: 'Enter a value greater than 0 and at most 24 hours.'})
+        return attrs
+
 
 # Backward compatibility
 class AttendanceSerializer(AttendanceRecordSerializer):
     """Backward compatibility alias"""
     pass
+
+
+from .models import AttendanceCorrection
+
+
+class AttendanceCorrectionSerializer(serializers.ModelSerializer):
+    employee_name = serializers.CharField(source='employee.user.get_full_name', read_only=True)
+    reviewed_by_name = serializers.CharField(source='reviewed_by.get_full_name', read_only=True)
+    can_review = serializers.SerializerMethodField()
+    utc_offset_minutes = serializers.IntegerField(write_only=True, required=False, default=0, min_value=-720, max_value=840)
+
+    def get_can_review(self, obj):
+        user = self.context['request'].user
+        return user.role == 'ADMIN_HR' or user.is_superuser or (
+            user.role == 'MANAGER' and obj.employee.manager_id and obj.employee.manager.user_id == user.id
+        )
+
+    class Meta:
+        model = AttendanceCorrection
+        fields = '__all__'
+        read_only_fields = ('employee', 'status', 'reviewed_by', 'review_note', 'created_at', 'reviewed_at')
+
+    def validate(self, attrs):
+        from datetime import timezone as fixed_timezone, timedelta
+        offset = attrs.pop('utc_offset_minutes', 0)
+        local_zone = fixed_timezone(timedelta(minutes=offset))
+        start, end, date = attrs['proposed_clock_in'], attrs['proposed_clock_out'], attrs['date']
+        if end <= start or end - start > timezone.timedelta(hours=24):
+            raise serializers.ValidationError('Clock out must be after clock in, within 24 hours.')
+        if start.astimezone(local_zone).date() != date or end.astimezone(local_zone).date() != date:
+            raise serializers.ValidationError('Both times must be on the requested date.')
+        if date > timezone.now().astimezone(local_zone).date():
+            raise serializers.ValidationError('A future attendance date cannot be corrected.')
+        if not attrs['reason'].strip():
+            raise serializers.ValidationError({'reason': 'A reason is required.'})
+        return attrs

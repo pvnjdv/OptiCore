@@ -9,8 +9,47 @@ from apps.employees.models import Employee, Department
 from apps.attendance.models import AttendanceRecord
 from apps.leaves.models import LeaveRequest
 from apps.payroll.models import Payslip, PayrollRun
+from apps.projects.models import Task
+from apps.leaves.models import LeaveType
+from apps.notifications.models import Notification
 
 User = get_user_model()
+
+
+class EmployeeDashboardAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        today = timezone.localdate()
+        tasks = Task.objects.filter(assigned_to__user=request.user)
+        leave_requests = LeaveRequest.objects.filter(employee__user=request.user)
+        used_days = leave_requests.filter(status='APPROVED', start_date__year=today.year).aggregate(total=Sum('days_requested'))['total'] or 0
+        allowance = LeaveType.objects.filter(is_active=True).aggregate(total=Sum('days_allowed_per_year'))['total'] or 0
+        return Response({
+            'tasks': {'total': tasks.count(), 'pending': tasks.filter(status__in=['TODO', 'IN_PROGRESS']).count(), 'completed': tasks.filter(status='COMPLETED').count()},
+            'leave_balance': max(0, allowance - used_days),
+            'present_days': AttendanceRecord.objects.filter(employee__user=request.user, date__year=today.year, date__month=today.month, status__in=['PRESENT', 'LATE', 'OVERTIME']).count(),
+            'unread_notifications': Notification.objects.filter(recipient=request.user, is_read=False).count(),
+        })
+
+
+class ManagerDashboardAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'MANAGER':
+            return Response({'detail': 'Manager access required.'}, status=403)
+        team = Employee.objects.filter(manager__user=request.user, status='ACTIVE')
+        today = timezone.localdate()
+        tasks = Task.objects.filter(project__manager__user=request.user, assigned_to__in=team)
+        return Response({
+            'team_members': team.count(),
+            'present_today': AttendanceRecord.objects.filter(employee__in=team, date=today, status__in=['PRESENT', 'LATE', 'OVERTIME']).count(),
+            'pending_leaves': LeaveRequest.objects.filter(employee__in=team, status='PENDING').count(),
+            'active_projects': request.user.employee.managed_projects.filter(status='IN_PROGRESS').count() if hasattr(request.user, 'employee') else 0,
+            'open_tasks': tasks.exclude(status__in=['COMPLETED', 'CANCELLED']).count(),
+            'completed_tasks': tasks.filter(status='COMPLETED').count(),
+        })
 
 class DashboardSummaryAPIView(APIView):
     permission_classes = [IsAuthenticated]
@@ -34,11 +73,6 @@ class DashboardSummaryAPIView(APIView):
             status='PENDING'
         ).count()
 
-        # Pending user approvals
-        pending_approvals = User.objects.filter(
-            approval_status='PENDING'
-        ).count()
-
         # This month's payroll total
         current_month = today.month
         current_year = today.year
@@ -51,7 +85,6 @@ class DashboardSummaryAPIView(APIView):
             "total_employees": total_employees,
             "present_today": present_today,
             "pending_leaves": pending_leaves,
-            "pending_approvals": pending_approvals,
             "payroll_this_month": float(payroll_this_month)
         })
 
@@ -127,20 +160,6 @@ class RecentActivitiesAPIView(APIView):
     def get(self, request):
         activities = []
         now = timezone.now()
-        
-        # Recent user approvals
-        recent_approvals = User.objects.filter(
-            approval_status='APPROVED',
-            date_joined__gte=now - timedelta(days=7)
-        ).order_by('-date_joined')[:5]
-        
-        for user in recent_approvals:
-            activities.append({
-                "actor": "HR Admin",
-                "action": f"approved user registration for {user.first_name} {user.last_name}",
-                "target": user.email,
-                "timestamp": user.date_joined.isoformat()
-            })
         
         # Recent leave requests
         recent_leaves = LeaveRequest.objects.filter(

@@ -2,21 +2,18 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.contrib.auth import login, logout
-from django.utils import timezone
+from django.contrib.auth import logout
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
-import logging
+from django.conf import settings
+from django.utils.crypto import constant_time_compare
 from .models import User
+from .token_auth import issue_tokens
+from core.permissions import IsHROrAdmin
 from .serializers import (
-    UserRegistrationSerializer, 
-    UserLoginSerializer, 
     UserSerializer,
     PasswordChangeSerializer
 )
-
-logger = logging.getLogger(__name__)
-
 
 @method_decorator(csrf_exempt, name='dispatch')
 class AuthViewSet(viewsets.GenericViewSet):
@@ -24,52 +21,31 @@ class AuthViewSet(viewsets.GenericViewSet):
     
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
     def register(self, request):
-        """User registration"""
-        serializer = UserRegistrationSerializer(data=request.data)
-        if serializer.is_valid():
-            user = serializer.save()
-            
-            # Different responses based on approval status
-            if user.approval_status == 'PENDING':
-                return Response({
-                    'message': 'Registration successful. Your account is pending approval. You will be able to login once HR approves your account.',
-                    'user': UserSerializer(user).data,
-                    'approval_status': user.approval_status
-                }, status=status.HTTP_201_CREATED)
-            else:
-                # Auto-approved users (HR/Admin) get tokens immediately
-                refresh = RefreshToken.for_user(user)
-                return Response({
-                    'user': UserSerializer(user).data,
-                    'refresh': str(refresh),
-                    'access': str(refresh.access_token),
-                }, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'detail': 'Registration is disabled.'}, status=status.HTTP_403_FORBIDDEN)
     
     @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
     def login(self, request):
         """User login"""
-        logger.info(f"Login attempt - Request data: {request.data}")
-        logger.info(f"Request headers: {dict(request.headers)}")
-        logger.info(f"Request method: {request.method}")
-        logger.info(f"Content type: {request.content_type}")
-        
-        serializer = UserLoginSerializer(data=request.data)
-        if serializer.is_valid():
-            user = serializer.validated_data['user']
-            logger.info(f"Login successful for user: {user.email}")
-            login(request, user)
-            refresh = RefreshToken.for_user(user)
-            response_data = {
-                'user': UserSerializer(user).data,
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            }
-            logger.info(f"Login response: {response_data}")
-            return Response(response_data)
-        
-        logger.error(f"Login failed - Serializer errors: {serializer.errors}")
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        email = request.data.get('email', '')
+        password = request.data.get('password', '')
+        if not isinstance(email, str) or not isinstance(password, str) or not email.strip() or not password:
+            return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
+        email = email.strip().lower()
+        if settings.ADMIN_EMAIL and email == settings.ADMIN_EMAIL:
+            if not settings.ADMIN_PASSWORD or not constant_time_compare(password, settings.ADMIN_PASSWORD):
+                return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
+            user, created = User.objects.get_or_create(email=settings.ADMIN_EMAIL, defaults={
+                'first_name': 'Admin', 'role': 'ADMIN_HR', 'is_approved': True, 'approval_status': 'APPROVED'})
+            if created:
+                user.set_unusable_password()
+                user.save(update_fields=['password'])
+            if user.role != 'ADMIN_HR' or not user.can_login:
+                return Response({'detail': 'Configured admin account is not active and approved.'}, status=status.HTTP_403_FORBIDDEN)
+        else:
+            user = User.objects.filter(email__iexact=email).first()
+            if not user or not user.can_login or not user.check_password(password):
+                return Response({'detail': 'Invalid credentials.'}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response({'user': UserSerializer(user).data, **issue_tokens(user)})
     
     @action(detail=False, methods=['post'])
     def logout(self, request):
@@ -88,6 +64,12 @@ class AuthViewSet(viewsets.GenericViewSet):
         """Get current user profile"""
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['post'])
+    def revoke_sessions(self, request):
+        from django.db.models import F
+        User.objects.filter(pk=request.user.pk).update(session_version=F('session_version') + 1)
+        return Response({'detail': 'All sessions have been signed out.'})
     
     @action(detail=False, methods=['put'])
     def update_profile(self, request):
@@ -104,9 +86,12 @@ class AuthViewSet(viewsets.GenericViewSet):
         serializer = PasswordChangeSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             user = request.user
+            if user.email.lower() == settings.ADMIN_EMAIL:
+                return Response({'detail': 'The admin password is configured in the environment.'}, status=status.HTTP_403_FORBIDDEN)
             user.set_password(serializer.validated_data['new_password'])
-            user.save()
-            return Response({'message': 'Password changed successfully'})
+            user.must_change_password = False
+            user.save(update_fields=['password', 'must_change_password'])
+            return Response({'user': UserSerializer(user).data, **issue_tokens(user)})
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -114,77 +99,4 @@ class UserViewSet(viewsets.ModelViewSet):
     """User management viewset (HR/Admin only)"""
     queryset = User.objects.all()
     serializer_class = UserSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
-    def get_permissions(self):
-        """Only HR/Admin can manage users"""
-        if self.action in ['list', 'create', 'update', 'destroy', 'pending_approvals', 'approve_user', 'reject_user']:
-            permission_classes = [permissions.IsAuthenticated]
-            # Add custom permission for HR/Admin only - for now allowing all authenticated users
-        else:
-            permission_classes = [permissions.IsAuthenticated]
-        return [permission() for permission in permission_classes]
-    
-    @action(detail=False, methods=['get'])
-    def pending_approvals(self, request):
-        """Get list of users pending approval"""
-        # Only HR and Admin can view pending approvals
-        if request.user.role not in ['ADMIN_HR', 'MANAGER']:
-            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
-        
-        pending_users = User.objects.filter(approval_status='PENDING')
-        serializer = UserSerializer(pending_users, many=True)
-        return Response(serializer.data)
-    
-    @action(detail=True, methods=['post'])
-    def approve_user(self, request, pk=None):
-        """Approve a user account"""
-        # Only HR and Admin can approve users
-        if request.user.role not in ['ADMIN_HR', 'MANAGER']:
-            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
-        
-        try:
-            user = self.get_object()
-            if user.approval_status != 'PENDING':
-                return Response({'error': 'User is not in pending state'}, status=status.HTTP_400_BAD_REQUEST)
-            
-            user.is_approved = True
-            user.approval_status = 'APPROVED'
-            user.approved_by = request.user
-            user.approved_at = timezone.now()
-            user.save()
-            
-            return Response({
-                'message': 'User approved successfully',
-                'user': UserSerializer(user).data
-            })
-        except User.DoesNotExist:
-            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
-    
-    @action(detail=True, methods=['post'])
-    def reject_user(self, request, pk=None):
-        """Reject a user account"""
-        # Only HR and Admin can reject users
-        if request.user.role not in ['ADMIN_HR', 'MANAGER']:
-            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
-        
-        try:
-            user = self.get_object()
-            if user.approval_status != 'PENDING':
-                return Response({'error': 'User is not in pending state'}, status=status.HTTP_400_BAD_REQUEST)
-            
-            rejection_reason = request.data.get('rejection_reason', '')
-            
-            user.is_approved = False
-            user.approval_status = 'REJECTED'
-            user.approved_by = request.user
-            user.approved_at = timezone.now()
-            user.rejection_reason = rejection_reason
-            user.save()
-            
-            return Response({
-                'message': 'User rejected successfully',
-                'user': UserSerializer(user).data
-            })
-        except User.DoesNotExist:
-            return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+    permission_classes = [IsHROrAdmin]

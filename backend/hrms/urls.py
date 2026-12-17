@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from django.http import JsonResponse
+from django.http import JsonResponse, Http404
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 def api_root(request):
@@ -40,5 +40,9 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
+    # Legacy employee documents in MEDIA_ROOT must only be served through the API.
+    def private_document(request, path):
+        raise Http404
+    urlpatterns += [path('media/employee_documents/<path:path>', private_document)]
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
