@@ -124,3 +124,46 @@ class AssistantTests(TestCase):
         self.assertEqual(manager.read_workspace('employees', 'E2')['total'], 0)
         self.assertEqual(employee.read_workspace('employees')['total'], 1)
         self.assertIn('error', manager.read_workspace('payroll_runs'))
+
+    def test_people_threads_are_shared_only_with_both_participants(self):
+        url = '/api/v1/ai/message-threads/'
+        self.client.force_authenticate(self.worker.user)
+        thread = self.client.post(url, {'kind': 'people', 'partner_id': self.manager.user_id}, format='json').data
+        detail = f"{url}{thread['id']}/"
+        self.assertEqual(self.client.post(detail, {'text': 'Ready for review'}).status_code, 201)
+
+        self.client.force_authenticate(self.manager.user)
+        reverse = self.client.post(url, {'kind': 'people', 'partner_id': self.worker.user_id}, format='json')
+        self.assertEqual(reverse.data['id'], thread['id'])
+        self.assertEqual(self.client.get(detail).data['messages'][0]['text'], 'Ready for review')
+
+        self.client.force_authenticate(self.outsider.user)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+
+    def test_agent_chat_preserves_identity_and_reports_activity(self):
+        url = '/api/v1/ai/message-threads/'
+        self.client.force_authenticate(self.worker.user)
+        thread = self.client.post(url, {'kind': 'agents', 'partner_id': self.manager.user_id}, format='json').data
+        detail = f"{url}{thread['id']}/"
+        result = self.client.post(detail, {'text': 'Whose agent are you?'})
+        self.assertEqual(result.status_code, 201)
+        self.assertIn('M1', result.data[1]['text'])
+        self.assertTrue(result.data[1]['is_agent'])
+
+        self.client.force_authenticate(self.manager.user)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        tiles = self.client.get('/api/v1/ai/agent-activity/').data
+        mine = next(tile for tile in tiles if tile['id'] == self.manager.user_id)
+        outsider = next(tile for tile in tiles if tile['id'] == self.outsider.user_id)
+        self.assertEqual(mine['activity']['completed'], 1)
+        self.assertNotIn('activity', outsider)
+
+    def test_agent_lookup_preserves_requester_scope(self):
+        from .network import AgentNetwork
+
+        result = AgentNetwork(self.manager.user).ask_coworker_agent(self.worker.user_id, 'tasks')
+        self.assertEqual(result['tasks'][0]['title'], 'Visible work')
+        result = AgentNetwork(self.manager.user).ask_coworker_agent(self.outsider.user_id, 'tasks')
+        self.assertEqual(result['tasks'], [])
+        result = AgentNetwork(self.worker.user).ask_coworker_agent(self.outsider.user_id, 'tasks')
+        self.assertEqual(result['visible_record_count'], 0)

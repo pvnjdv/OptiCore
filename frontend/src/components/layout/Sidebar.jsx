@@ -13,6 +13,7 @@ import {
   BeakerIcon,
   CalendarDaysIcon,
   ChatBubbleLeftRightIcon,
+  EnvelopeIcon,
   CommandLineIcon,
   Cog6ToothIcon,
   ChevronDoubleLeftIcon,
@@ -68,7 +69,11 @@ const Sidebar = ({ collapsed, onToggle }) => {
   };
 
   const prefix = user?.role === 'ADMIN_HR' ? '/hr' : user?.role === 'MANAGER' ? '/manager' : '/employee';
-  const menuItems = [...getMenuItems(), ...(user?.role !== 'EMPLOYEE' ? [{ path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon }] : [])];
+  const menuItems = [
+    ...getMenuItems(),
+    { path: `${prefix}/messages`, label: 'Messages', icon: EnvelopeIcon },
+    { path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon },
+  ];
 
   const isActive = (path) => {
     return location.pathname === path || location.pathname.startsWith(path + '/');

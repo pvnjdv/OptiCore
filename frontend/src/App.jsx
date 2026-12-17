@@ -53,6 +53,7 @@ import RoleBasedRoute from './components/auth/RoleBasedRoute'
 
 const Assist = lazy(() => import('./pages/shared/Assist'))
 const Playground = lazy(() => import('./pages/shared/Playground'))
+const Messages = lazy(() => import('./pages/shared/Messages'))
 
 function App() {
   const dispatch = useDispatch()
@@ -172,6 +173,7 @@ function App() {
                 <Routes>
                   <Route path="dashboard" element={<HRDashboard />} />
                   <Route path="assist" element={<Assist />} />
+                  <Route path="messages" element={<Messages />} />
                   <Route path="playground" element={<Playground />} />
                   <Route path="calendar" element={<Calendar />} />
                   <Route path="attendance-history" element={<AttendanceHistory />} />
@@ -201,6 +203,7 @@ function App() {
                 <Routes>
                   <Route path="dashboard" element={<ManagerDashboard />} />
                   <Route path="assist" element={<Assist />} />
+                  <Route path="messages" element={<Messages />} />
                   <Route path="playground" element={<Playground />} />
                   <Route path="calendar" element={<Calendar />} />
                   <Route path="attendance-history" element={<AttendanceHistory />} />
@@ -230,6 +233,8 @@ function App() {
                   <Routes>
                     <Route path="dashboard" element={<EmployeeDashboard />} />
                   <Route path="assist" element={<Assist />} />
+                  <Route path="messages" element={<Messages />} />
+                  <Route path="playground" element={<Playground />} />
                     <Route path="calendar" element={<Calendar />} />
                     <Route path="attendance-history" element={<AttendanceHistory />} />
                     <Route path="performance" element={<EmployeePerformance />} />

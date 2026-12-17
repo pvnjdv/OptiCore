@@ -1,9 +1,13 @@
 from django.urls import path
-from . import views
+from . import message_views, views
 
 app_name = 'ai'
 
 urlpatterns = [
+    path('directory/', message_views.people_directory),
+    path('message-threads/', message_views.threads),
+    path('message-threads/<int:pk>/', message_views.thread_messages),
+    path('agent-activity/', message_views.agent_activity),
     path('settings/', views.agent_settings),
     path('playground/', views.playground),
     path('conversations/', views.conversations),

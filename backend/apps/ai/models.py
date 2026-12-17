@@ -33,3 +33,36 @@ class ChatMessage(models.Model):
 class AgentSettings(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='agent_settings')
     name = models.CharField(max_length=80, blank=True)
+
+
+class MessageThread(models.Model):
+    class Kind(models.TextChoices):
+        PEOPLE = 'people', 'People'
+        AGENTS = 'agents', 'Agents'
+
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    partner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['kind', 'owner', 'partner'], name='unique_message_thread'),
+        ]
+        ordering = ['-updated_at', '-pk']
+
+
+class ThreadMessage(models.Model):
+    thread = models.ForeignKey(MessageThread, on_delete=models.CASCADE, related_name='messages')
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    text = models.TextField()
+    is_agent = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AgentActivity(models.Model):
+    agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='agent_activity')
+    operation = models.CharField(max_length=32)
+    status = models.CharField(max_length=12, default='running')
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)

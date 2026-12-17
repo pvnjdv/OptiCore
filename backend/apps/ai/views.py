@@ -8,6 +8,7 @@ from rest_framework.throttling import UserRateThrottle
 from django.shortcuts import get_object_or_404
 import logging
 from .models import Conversation
+from .network import track_activity
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,8 @@ def chat_with_ai(request):
     previous = list(conversation.messages.order_by('-timestamp', '-id')[:10])
     history = [{'user': m.message, 'assistant': m.response} for m in reversed(previous)]
     try:
-        result = AIService().generate_reply(message.strip(), request.user, history)
+        with track_activity(request.user, 'Personal assistant'):
+            result = AIService().generate_reply(message.strip(), request.user, history)
     except AssistantConfigurationError as exc:
         return Response({'detail': str(exc)}, status=503)
     except Exception:
@@ -117,4 +119,5 @@ def playground(request):
     tool = request.data.get('tool')
     if tool not in TOOLS:
         return Response({'detail': 'Select an available operation.'}, status=400)
-    return Response(AIService().answer('', request.user, tool=tool))
+    with track_activity(request.user, 'Playground operation'):
+        return Response(AIService().answer('', request.user, tool=tool))
