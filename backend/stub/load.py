@@ -1,4 +1,4 @@
-"""Initialize the isolated demo database. Never writes to the normal database."""
+"""Initialize the isolated sample database. Never writes to the normal database."""
 import json
 import os
 import sys
@@ -32,7 +32,7 @@ def main():
     database = Path(settings.DATABASES['default']['NAME']).resolve()
     source = (BACKEND / settings.STUB_DATA_LINK).resolve()
     if not settings.USE_STUB or database != stub_dir / 'demo.sqlite3':
-        raise SystemExit('Set USE_STUB=True before loading demo data; the normal database is never seeded.')
+        raise SystemExit('Set USE_STUB=True before loading sample data; the normal database is never seeded.')
     if not source.is_relative_to(stub_dir) or not source.is_file():
         raise SystemExit('STUB_DATA_LINK must refer to an existing file inside backend/stub.')
     with source.open(encoding='utf-8') as source_file:
@@ -40,15 +40,17 @@ def main():
     call_command('migrate', interactive=False, verbosity=0)
     today = timezone.localdate()
     with transaction.atomic():
+        from cleanup import normalize_existing
+        normalize_existing(data)
         departments = {
             item['name']: Department.objects.get_or_create(
                 name=item['name'], defaults={'description': item['description']}
             )[0]
             for item in data['departments']
         }
-        demo_emails = {item['email'].lower() for item in [*data['managers'], *data['employees']]}
-        if settings.ADMIN_EMAIL and settings.ADMIN_EMAIL.lower() in demo_emails:
-            raise ValueError('The admin email must differ from demo manager and employee emails.')
+        sample_emails = {item['email'].lower() for item in [*data['managers'], *data['employees']]}
+        if settings.ADMIN_EMAIL and settings.ADMIN_EMAIL.lower() in sample_emails:
+            raise ValueError('The admin email must differ from sample manager and employee emails.')
         admin = None
         if settings.ADMIN_EMAIL:
             admin, created = User.objects.get_or_create(email=settings.ADMIN_EMAIL, defaults={
@@ -107,7 +109,7 @@ def main():
                 Task.objects.get_or_create(project=project, assigned_to=employee,
                     title=f'{item["name"]}: work item {index + 1}', defaults={
                         'created_by': manager, 'status': state, 'priority': priorities[index % 4],
-                        'description': 'Synthetic work item for testing team workflows.',
+                        'description': 'Project work item.',
                         'due_date': today + timezone.timedelta(days=(index - 3) * 3),
                         'estimated_hours': 8 + index,
                     })
@@ -141,45 +143,45 @@ def main():
                 LeaveRequest.objects.get_or_create(employee=employee, leave_type=types[index % len(types)],
                     start_date=start_date, defaults={
                         'end_date': start_date + timezone.timedelta(days=1), 'days_requested': 2,
-                        'reason': 'Synthetic leave request for demo workflows.', 'status': leave_status,
+                        'reason': 'Planned time off.', 'status': leave_status,
                         'approved_by': employee.manager if leave_status in ('APPROVED', 'REJECTED') else None,
                         'rejection_reason': 'Team coverage unavailable.' if leave_status == 'REJECTED' else None,
                         'processed_on': timezone.now() if leave_status in ('APPROVED', 'REJECTED') else None,
                     })
             goal_state = goal_statuses[index % 4]
-            Goal.objects.get_or_create(owner=employee.user, title='Demo: quarterly development goal', defaults={
+            Goal.objects.get_or_create(owner=employee.user, title='Quarterly development goal', defaults={
                 'target_value': 100, 'progress_value': [0, 30, 65, 100][index % 4], 'unit': '%',
                 'status': goal_state, 'due_date': today + timezone.timedelta(days=45),
             })
             if index % 3 == 0:
                 Review.objects.get_or_create(employee=employee.user, reviewer=employee.manager.user,
                     review_type='MANAGER', period_start=today - timezone.timedelta(days=90), period_end=today,
-                    defaults={'summary': 'Synthetic quarterly review.', 'overall_rating': 3 + index % 3,
+                    defaults={'summary': 'Quarterly performance review.', 'overall_rating': 3 + index % 3,
                               'status': 'DRAFT' if index % 2 else 'SUBMITTED'})
-            Notification.objects.get_or_create(recipient=employee.user, title='Demo task assigned', defaults={
-                'message': 'Your demo projects and tasks are ready.', 'notification_type': 'TASK_ASSIGNED',
+            Notification.objects.get_or_create(recipient=employee.user, title='Task assigned', defaults={
+                'message': 'Your projects and tasks are ready.', 'notification_type': 'TASK_ASSIGNED',
             })
             SalaryStructure.objects.get_or_create(employee=employee.user, defaults={
                 'basic': employee.salary, 'annual_ctc': Decimal(str(employee.salary)) * 12,
             })
-        for offset, name in [(20, 'Demo company holiday'), (60, 'Demo team day')]:
+        for offset, name in [(20, 'Company holiday'), (60, 'Team day')]:
             Holiday.objects.get_or_create(date=today + timezone.timedelta(days=offset), country='', defaults={'name': name})
         correction_date = today - timezone.timedelta(days=2)
         correction_start = timezone.make_aware(timezone.datetime.combine(correction_date, timezone.datetime.min.time())) + timezone.timedelta(hours=9)
         for employee in employees[::10]:
             AttendanceCorrection.objects.get_or_create(employee=employee, date=correction_date,
-                reason='Demo correction request', defaults={'proposed_clock_in': correction_start,
+                reason='Attendance correction request', defaults={'proposed_clock_in': correction_start,
                     'proposed_clock_out': correction_start + timezone.timedelta(hours=8)})
         for task in Task.objects.filter(assigned_to__in=employees).order_by('id')[:8]:
             TaskActivity.objects.get_or_create(task=task, author=task.assigned_to.user, kind='COMMENT',
-                message='Demo update: work is progressing.')
+                message='Work is progressing.')
         for manager in managers.values():
-            Notification.objects.get_or_create(recipient=manager.user, title='Demo team update', defaults={
-                'message': 'Your demo team and projects are ready.', 'notification_type': 'INFO',
+            Notification.objects.get_or_create(recipient=manager.user, title='Team update', defaults={
+                'message': 'Your team and projects are ready.', 'notification_type': 'INFO',
             })
         if admin:
-            Notification.objects.get_or_create(recipient=admin, title='Demo workspace ready', defaults={
-                'message': 'Demo employees, tasks and reports are available.', 'notification_type': 'INFO',
+            Notification.objects.get_or_create(recipient=admin, title='Workspace ready', defaults={
+                'message': 'Employees, tasks and reports are available.', 'notification_type': 'INFO',
             })
         payroll, _ = PayrollRun.objects.get_or_create(year=today.year, month=today.month,
             defaults={'created_by': next(iter(managers.values())).user, 'processed': True})
@@ -188,7 +190,7 @@ def main():
                 'gross_salary': employee.salary, 'total_deductions': 0, 'net_salary': employee.salary,
                 'components': {'basic': float(employee.salary)},
             })
-    print('Demo data ready in backend/stub/demo.sqlite3. Normal application data was not changed.')
+    print('Sample data is ready. Normal application data was not changed.')
 
 
 if __name__ == '__main__':

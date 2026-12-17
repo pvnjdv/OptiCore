@@ -1,18 +1,18 @@
-# Local demo data
+# Local sample data
 
-Demo mode uses its own SQLite database at `backend/stub/demo.sqlite3` and never seeds the normal `backend/db.sqlite3` database.
+Sample mode uses its own SQLite database at `backend/stub/demo.sqlite3` and never seeds the normal `backend/db.sqlite3` database.
 
 1. Set `USE_STUB=True` and `STUB_DATA_LINK=stub/data.json` in `backend/.env`. Keep your normal `ADMIN_EMAIL` and `ADMIN_PASSWORD` configured.
-2. From `backend/`, run `python stub/load.py`, then start the backend normally. The loader runs migrations for the demo database and can be run again without resetting existing accounts.
-3. Sign in as your configured admin, or use `manager@demo.local` / `employee@demo.local` with the demo password `DemoPass123!`. Demo manager and employee accounts must change this password on first login.
-4. Set `USE_STUB=False` and restart the backend to return to the normal database. The data source must be a local JSON file inside this folder; generated demo databases are ignored by Git.
+2. From `backend/`, run `python stub/load.py`, then start the backend normally. The loader runs migrations for the sample database and can be run again without resetting existing accounts.
+3. Sign in as your configured admin, or use `manager@opticore.test` / `employee@opticore.test` with the sample password `DemoPass123!`. Sample manager and employee accounts must change this password on first login.
+4. Set `USE_STUB=False` and restart the backend to return to the normal database. The data source must be a local JSON file inside this folder; generated sample databases are ignored by Git.
 
-The demo database and this folder can be removed after disabling demo mode. Demo data is synthetic and payroll amounts are examples, not production calculations.
+The sample database and this folder can be removed after disabling sample mode. Sample data is synthetic and payroll amounts are examples, not production calculations.
 
-The dataset includes five departments, five managers, 39 employees and ten projects. It includes tasks with different priorities, statuses and due dates; attendance history; pending, approved, rejected and cancelled leave; goals and reviews; notifications; and sample payslips. Additional manager accounts are `manager2@demo.local` through `manager5@demo.local`; employee accounts continue from `employee2@demo.local` through `employee39@demo.local`.
+The dataset includes five departments, five managers, 39 employees and ten projects. It includes tasks with different priorities, statuses and due dates; attendance history; pending, approved, rejected and cancelled leave; goals and reviews; notifications; and sample payslips. Additional manager accounts are `manager2@opticore.test` through `manager5@opticore.test`; employee accounts continue from `employee2@opticore.test` through `employee39@opticore.test`.
 
-Loading is additive: it preserves existing demo records and changed passwords. Dates for new scenarios are relative to the day the loader runs, so loading on a later day can add new historical or leave records. Existing records are not reset to their original state.
+Loading is additive: it preserves existing sample records and changed passwords. Dates for new scenarios are relative to the day the loader runs, so loading on a later day can add new historical or leave records. Existing records are not reset to their original state.
 
-The loader applies migrations before adding data. Demo document uploads and task attachments are stored under this folder and ignored by Git. In the normal database, run `python manage.py migrate` after updating the application; new private uploads are stored under `backend/private_uploads/` and should be included in backups.
+The loader applies migrations before adding data. Sample document uploads and task attachments are stored under this folder and ignored by Git. In the normal database, run `python manage.py migrate` after updating the application; new private uploads are stored under `backend/private_uploads/` and should be included in backups.
 
 Older employee documents may still reside in `backend/media/employee_documents/`. The application can read them through its authenticated download endpoint, but a production web server must not expose that legacy directory directly. Move legacy files into the corresponding private storage directory after making a backup, or explicitly deny public access to it. Scheduled reports require an external scheduler to run `python manage.py run_scheduled_reports` regularly.

@@ -82,7 +82,7 @@ class PayrollRunViewSet(viewsets.ModelViewSet):
         super().initial(request, *args, **kwargs)
         if request.method not in ('GET', 'HEAD', 'OPTIONS') and not settings.USE_STUB:
             from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied('Payroll processing is available only in demo mode until payroll rules are configured.')
+            raise PermissionDenied('Payroll processing is available only with sample data until payroll rules are configured.')
     
     def get_queryset(self):
         user = self.request.user
@@ -170,7 +170,7 @@ class PayslipViewSet(viewsets.ReadOnlyModelViewSet):
         Mark a payslip as paid.
         """
         if not settings.USE_STUB:
-            return Response({'detail': 'Payroll payments are available only in demo mode.'}, status=status.HTTP_403_FORBIDDEN)
+            return Response({'detail': 'Payroll payments are available only with sample data.'}, status=status.HTTP_403_FORBIDDEN)
         payslip = self.get_object()
         payment_data = request.data
         

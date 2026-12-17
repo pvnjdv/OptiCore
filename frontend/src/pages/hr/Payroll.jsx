@@ -414,7 +414,7 @@ const Payroll = () => {
       </div>
       
       <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        Payroll calculations and payments are for demo use only. Processing is available when demo data is enabled.
+        Payroll calculations use sample rules. Processing is available only with sample data enabled.
       </div>
 
       {/* Navigation Tabs */}
