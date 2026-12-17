@@ -6,12 +6,30 @@ from rest_framework.permissions import IsAuthenticated
 
 from core.permissions import IsHROrAdmin
 from .models import WebsiteSettings
+import re
 
 
 class WebsiteSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = WebsiteSettings
-        fields = ('name', 'logo')
+        fields = ('name', 'logo', 'primary_color', 'background_color', 'surface_color', 'text_color', 'font_family', 'button_style')
+
+    def validate(self, attrs):
+        for key in ('primary_color', 'background_color', 'surface_color', 'text_color'):
+            if key in attrs and not re.fullmatch(r'#[0-9a-fA-F]{6}', attrs[key]):
+                raise serializers.ValidationError({key: 'Use a six-digit hex color, for example #4f46e5.'})
+        current = self.instance or WebsiteSettings()
+        def luminance(color):
+            channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        text = luminance(attrs.get('text_color', current.text_color))
+        for key in ('background_color', 'surface_color'):
+            background = luminance(attrs.get(key, getattr(current, key)))
+            contrast = (max(text, background) + 0.05) / (min(text, background) + 0.05)
+            if contrast < 4.5:
+                raise serializers.ValidationError({key: 'Choose a background that contrasts with the text color for readability.'})
+        return attrs
 
     def validate_logo(self, value):
         if value and value.size > 2 * 1024 * 1024:
@@ -29,7 +47,7 @@ class WebsiteSettingsView(APIView):
     def get(self, request):
         settings = WebsiteSettings.objects.filter(pk=1).first()
         if settings is None:
-            return Response({'name': 'HRMS', 'logo': None})
+            settings = WebsiteSettings()
         return Response(WebsiteSettingsSerializer(settings, context={'request': request}).data)
 
     def patch(self, request):

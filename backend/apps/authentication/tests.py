@@ -54,3 +54,21 @@ class AdminLoginTests(TestCase):
             result = self.client.patch(url, {'logo': ''}, format='multipart')
             self.assertEqual(result.status_code, 200)
             self.assertIsNone(result.data['logo'])
+
+    def test_theme_settings_validate_and_are_visible_to_all_roles(self):
+        login = self.client.post('/api/v1/auth/login/', {'email': 'admin@example.com', 'password': 'test-password'})
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + login.data['access'])
+        url = '/api/v1/website-settings/'
+        response = self.client.patch(url, {'primary_color': '#234567', 'background_color': '#f1f2f3',
+                                           'surface_color': '#ffffff', 'text_color': '#101010',
+                                           'font_family': 'arial', 'button_style': 'pill'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['font_family'], 'arial')
+        self.assertEqual(self.client.patch(url, {'primary_color': 'red'}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(url, {'surface_color': '#111111'}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(url, {'font_family': 'untrusted font'}, format='json').status_code, 400)
+        self.client.credentials()
+        employee = User.objects.create_user(email='staff@example.com', password='password', role='EMPLOYEE')
+        self.client.force_authenticate(employee)
+        self.assertEqual(self.client.get(url).data['primary_color'], '#234567')
+        self.assertEqual(self.client.patch(url, {'button_style': 'square'}, format='json').status_code, 403)

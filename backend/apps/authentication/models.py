@@ -5,6 +5,12 @@ from django.db import models
 class WebsiteSettings(models.Model):
     name = models.CharField(max_length=80, default='HRMS')
     logo = models.ImageField(upload_to='branding/', blank=True, null=True)
+    primary_color = models.CharField(max_length=7, default='#4f46e5')
+    background_color = models.CharField(max_length=7, default='#f8f9fa')
+    surface_color = models.CharField(max_length=7, default='#ffffff')
+    text_color = models.CharField(max_length=7, default='#263648')
+    font_family = models.CharField(max_length=20, default='system', choices=[('system', 'System'), ('arial', 'Arial'), ('georgia', 'Georgia')])
+    button_style = models.CharField(max_length=20, default='rounded', choices=[('rounded', 'Rounded'), ('square', 'Square'), ('pill', 'Pill')])
 
 
 class EmailUserManager(BaseUserManager):

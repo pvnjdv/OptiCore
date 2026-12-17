@@ -30,3 +30,13 @@
 .overview-goal-list .department-tile { min-width: 0; overflow-wrap: anywhere; }
 .overview-clock { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 @media (max-width: 850px) { .overview-chart-grid { grid-template-columns: minmax(0, 1fr); } }
+.performance-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 1.75rem 0 1rem; }
+.performance-heading .overview-section-title { margin: 0; }
+.performance-heading p { color: #687889; font-size: .82rem; margin: .35rem 0 0; }
+.performance-filters { display: flex; gap: .65rem; flex-wrap: wrap; }
+.performance-details { margin-top: 1.5rem; padding: 1.2rem; border: 1px solid #e0e6eb; border-radius: 8px; }
+.performance-details .performance-heading { margin-top: 0; }
+.performance-records { display: grid; gap: .6rem; }
+.performance-records article { padding: .8rem; border: 1px solid #e5eaf0; border-radius: 6px; overflow-wrap: anywhere; }
+.performance-records p { color: #536474; margin: .35rem 0; }
+.performance-records small { color: #728091; text-transform: capitalize; }

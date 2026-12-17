@@ -34,19 +34,19 @@ export default function ChoiceSettings() {
     {error && <div className="settings-error" role="alert">{error}</div>}
     {[{ category: 'position', label: 'Positions' }, { category: 'city', label: 'Cities' }].map(({ category, label }) => {
       const items = options.filter(item => item.category === category);
-      return <section className="page-content branding-settings settings-tile" key={category}>
+      return <section className="page-content branding-settings settings-tile choice-tile" key={category}>
         <h2>{label}</h2><p>Manage the {category} options shown in employee forms.</p>
         <form onSubmit={event => add(event, category)} className="settings-add-form">
           <label className="sr-only" htmlFor={`new-${category}`}>New {category}</label>
           <input className="form-control" id={`new-${category}`} maxLength={100} required placeholder={`Add ${category}`} value={names[category]} onChange={event => setNames(current => ({ ...current, [category]: event.target.value }))} />
           <button className="btn btn-primary" disabled={!!busy}>{busy === category ? 'Adding…' : 'Add'}</button>
         </form>
-        <div className="table-responsive"><table className="table settings-options-table"><thead><tr><th>Option</th><th>Status</th><th>Actions</th></tr></thead><tbody>{items.map(item => <tr key={item.id}>
+        <details className="choice-options"><summary>Manage {label.toLowerCase()} <span>({items.length})</span></summary><div className="table-responsive choice-list"><table className="table settings-options-table"><thead><tr><th>Option</th><th>Status</th><th>Actions</th></tr></thead><tbody>{items.map(item => <tr key={item.id}>
           <td>{editing === item.id ? <input aria-label={`Edit ${item.name}`} className="form-control" value={editedName} maxLength={100} onChange={event => setEditedName(event.target.value)} /> : item.name}</td>
           <td>{item.is_active ? 'Active' : 'Inactive'}</td><td><div className="row-actions">
             {editing === item.id ? <><button type="button" className="icon-action" aria-label={`Save ${item.name}`} title="Save" onClick={() => saveName(item)}><CheckIcon /></button><button type="button" className="icon-action" aria-label={`Cancel editing ${item.name}`} title="Cancel" onClick={() => setEditing(null)}><XMarkIcon /></button></> : <button type="button" className="icon-action" aria-label={`Edit ${item.name}`} title="Edit" onClick={() => { setEditing(item.id); setEditedName(item.name); }}><PencilSquareIcon /></button>}
             <button type="button" className="btn btn-secondary" onClick={() => toggle(item)}>{item.is_active ? 'Deactivate' : 'Reactivate'}</button>
-          </div></td></tr>)}</tbody></table>{!items.length && <p>No {category} options yet.</p>}</div>
+          </div></td></tr>)}</tbody></table>{!items.length && <p>No {category} options yet.</p>}</div></details>
         <small>Changes to options do not rename existing employee values.</small>
       </section>;
     })}

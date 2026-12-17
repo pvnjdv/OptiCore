@@ -2,7 +2,7 @@ import ChoiceSettings from '../../components/forms/ChoiceSettings';
 import SessionSettings from '../../components/auth/SessionSettings';
 import React, { useContext, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { BrandingContext } from '../../components/layout/Layout';
+import { BrandingContext, themeDefaults } from '../../components/layout/Layout';
 import api from '../../services/api';
 import { Link } from 'react-router-dom';
 
@@ -32,8 +32,9 @@ const Settings = () => {
   const [logo, setLogo] = useState(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [theme, setTheme] = useState({ ...themeDefaults, ...branding });
 
-  useEffect(() => { setName(branding.name); }, [branding.name]);
+  useEffect(() => { setName(branding.name); setTheme({ ...themeDefaults, ...branding }); }, [branding]);
 
   const handleSave = async (event) => {
     event.preventDefault();
@@ -43,6 +44,7 @@ const Settings = () => {
     }
     const data = new FormData();
     data.append('name', name.trim());
+    Object.keys(themeDefaults).forEach(key => data.append(key, theme[key]));
     if (logo) data.append('logo', logo);
     else if (removeLogo) data.append('logo', '');
     setSaving(true);
@@ -53,8 +55,10 @@ const Settings = () => {
       setRemoveLogo(false);
       event.target.reset();
       toast.success('Website settings saved.');
-    } catch {
-      // The API client displays the error.
+    } catch (error) {
+      const details = error.response?.data;
+      const message = details && Object.values(details).flat().join(' ');
+      toast.error(message || 'Could not save website settings.');
     } finally {
       setSaving(false);
     }
@@ -67,11 +71,16 @@ const Settings = () => {
       <ChoiceSettings />
       <div className="page-content branding-settings settings-tile">
         <h2>Website branding</h2>
-        <p>Choose the name and logo shown in the navigation bar.</p>
+        <p>Choose the name, logo and theme used throughout the application.</p>
         <form onSubmit={handleSave}>
           <div className="form-group">
             <label className="form-label" htmlFor="website-name">Website name</label>
             <input className="form-control" id="website-name" value={name} onChange={event => setName(event.target.value)} maxLength={80} required />
+          </div>
+          <div className="theme-fields">
+            {[['primary_color', 'Primary color'], ['background_color', 'Page background'], ['surface_color', 'Cards and navigation'], ['text_color', 'Text color']].map(([key, label]) => <label className="theme-color" key={key} htmlFor={key}><span>{label}</span><input id={key} type="color" value={theme[key]} onChange={event => setTheme({ ...theme, [key]: event.target.value })} /><span>{theme[key]}</span></label>)}
+            <label className="form-group"><span className="form-label">Font</span><select className="form-control" value={theme.font_family} onChange={event => setTheme({ ...theme, font_family: event.target.value })}><option value="system">System</option><option value="arial">Arial</option><option value="georgia">Georgia</option></select></label>
+            <label className="form-group"><span className="form-label">Button shape</span><select className="form-control" value={theme.button_style} onChange={event => setTheme({ ...theme, button_style: event.target.value })}><option value="rounded">Rounded</option><option value="square">Square</option><option value="pill">Pill</option></select></label>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="website-logo">Website logo</label>
