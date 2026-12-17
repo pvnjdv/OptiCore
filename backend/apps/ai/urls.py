@@ -10,6 +10,7 @@ urlpatterns = [
     path('message-threads/', message_views.threads),
     path('message-threads/<int:pk>/', message_views.thread_messages),
     path('agent-activity/', message_views.agent_activity),
+    path('agent-activity/<int:pk>/logs/', message_views.agent_logs),
     path('settings/', views.agent_settings),
     path('playground/', views.playground),
     path('conversations/', views.conversations),

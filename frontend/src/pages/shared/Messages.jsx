@@ -169,9 +169,11 @@ export default function Messages() {
         <div className="message-log" ref={log} role="log" aria-label="Conversation">
           {older && <button className="assist-action" type="button" onClick={loadOlder} disabled={busy}>Load older messages</button>}
           {messages.map(message => {
-            const mine = !message.is_agent && message.sender === userId;
+            const ownAgent = message.is_agent && message.sender === userId && active.partner.id !== userId;
+            const mine = message.sender === userId && (!message.is_agent || ownAgent);
+            const sender = ownAgent ? 'Your agent' : mine ? 'You' : nameFor(active.partner, kind);
             return <article key={message.id} className={`message-bubble${mine ? ' mine' : ''}`}>
-              <small>{mine ? 'You' : nameFor(active.partner, kind)} · {new Date(message.created_at).toLocaleString()}</small>
+              <small>{sender} · {new Date(message.created_at).toLocaleString()}</small>
               {message.is_agent
                 ? <div className="assist-response"><Markdown remarkPlugins={[remarkGfm]} skipHtml>{message.text}</Markdown></div>
                 : <p>{message.text}</p>}

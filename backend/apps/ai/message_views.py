@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -103,7 +103,7 @@ def thread_messages(request, pk):
             for question, answer in zip(reversed(recent[1::2]), reversed(recent[::2]))
         ]
         try:
-            with track_activity(thread.partner, 'Agent conversation'):
+            with track_activity(thread.partner, 'Agent conversation', requester=request.user):
                 reply = AIService().generate_reply(text, request.user, history, target=thread.partner)
         except AssistantConfigurationError as error:
             return Response({'detail': str(error)}, status=503)
@@ -120,6 +120,26 @@ def thread_messages(request, pk):
     return Response([message_card(message) for message in sent], status=201)
 
 
+def monitor_scope(user):
+    if user.role == 'ADMIN_HR':
+        return Q()
+    if user.role == 'MANAGER':
+        return Q(pk=user.pk) | Q(employee__manager__user=user)
+    return Q(pk=user.pk)
+
+
+def agent_network_threads(user):
+    monitored = directory().filter(monitor_scope(user)).values('pk')
+    return MessageThread.objects.filter(
+        kind=MessageThread.Kind.AGENTS,
+        owner__in=directory(),
+        partner__in=directory(),
+    ).filter(
+        Q(owner__in=monitored) | Q(partner__in=monitored),
+        Exists(ThreadMessage.objects.filter(thread_id=OuterRef('pk'))),
+    )
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def agent_activity(request):
@@ -133,19 +153,46 @@ def agent_activity(request):
         latest_operation=Subquery(latest.values('operation')[:1]),
         latest_at=Subquery(latest.values('started_at')[:1]),
     )
-    can_monitor_all = request.user.role == 'ADMIN_HR'
+    monitors = set(directory().filter(monitor_scope(request.user)).values_list('pk', flat=True))
+    connections = {}
+    for first, second in agent_network_threads(request.user).values_list('owner_id', 'partner_id'):
+        if first != second:
+            connections.setdefault(first, set()).add(second)
+            connections.setdefault(second, set()).add(first)
     cards = []
     for agent in agents.order_by('first_name', 'last_name', 'pk'):
         card = person_card(agent)
-        employee = getattr(agent, 'employee', None)
-        can_monitor = (can_monitor_all or agent.pk == request.user.pk
-                       or (request.user.role == 'MANAGER' and employee is not None
-                           and employee.manager_id == getattr(getattr(request.user, 'employee', None), 'pk', None)
-                           and employee.manager_id is not None))
-        if can_monitor:
+        card['connections'] = sorted(connections.get(agent.pk, ()))
+        if agent.pk in monitors:
             card['activity'] = {
                 'completed': agent.completed, 'failed': agent.failed, 'running': agent.running,
                 'latest_operation': agent.latest_operation, 'latest_at': agent.latest_at,
             }
         cards.append(card)
     return Response(cards)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def agent_logs(request, pk):
+    agent = get_object_or_404(directory(), pk=pk)
+    monitored = directory().filter(monitor_scope(request.user))
+    if not monitored.filter(pk=pk).exists():
+        # A requester can see the activity associated with their own consultations.
+        visibility = Q(agent_id=pk, requester=request.user) | Q(agent=request.user, requester_id=pk)
+    else:
+        visibility = Q(agent_id=pk) | Q(requester_id=pk)
+    rows = AgentActivity.objects.filter(visibility).select_related(
+        'agent__employee__department', 'agent__agent_settings',
+        'requester__employee__department', 'requester__agent_settings',
+    ).order_by('-started_at', '-pk')[:75]
+    return Response([{
+        'id': row.pk,
+        'operation': row.operation,
+        'status': row.status,
+        'topic': row.topic,
+        'started_at': row.started_at,
+        'finished_at': row.finished_at,
+        'agent': person_card(row.agent),
+        'requester': person_card(row.requester) if row.requester_id else None,
+    } for row in rows])

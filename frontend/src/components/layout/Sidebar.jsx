@@ -12,6 +12,7 @@ import {
   BeakerIcon,
   CalendarDaysIcon,
   EnvelopeIcon,
+  SparklesIcon,
   CommandLineIcon,
   Cog6ToothIcon,
   ChevronDoubleLeftIcon,
@@ -91,6 +92,12 @@ const Sidebar = ({ collapsed, onToggle }) => {
           })}
         </ul>
       </nav>
+      {user && <div className={`sidebar-assist nav-item ${isActive(`${prefix}/assist`) ? 'active' : ''}`}>
+        <Link to={`${prefix}/assist`} className="nav-link" title="OptiCore Assist" aria-label="OptiCore Assist">
+          <span className="nav-icon"><SparklesIcon className="w-5 h-5" /></span>
+          <span className="nav-label">OptiCore Assist</span>
+        </Link>
+      </div>}
       <div className="sidebar-footer">
         {user && (
           <div className={`nav-item ${isActive(user.role === 'ADMIN_HR' ? '/hr/settings' : user.role === 'MANAGER' ? '/manager/settings' : '/employee/settings') ? 'active' : ''}`}>

@@ -22,7 +22,7 @@ def seed_thread(kind, first, second, exchange, started_at):
         message = ThreadMessage.objects.create(thread=thread, sender=sender, text=text, is_agent=reply)
         ThreadMessage.objects.filter(pk=message.pk).update(created_at=timestamp)
         if reply:
-            activity = AgentActivity.objects.create(agent=second, operation='Agent conversation',
+            activity = AgentActivity.objects.create(agent=second, requester=first, operation='Agent conversation',
                                                     status='completed', finished_at=timestamp)
             AgentActivity.objects.filter(pk=activity.pk).update(started_at=timestamp - timezone.timedelta(seconds=2))
     MessageThread.objects.filter(pk=thread.pk).update(updated_at=timestamp)

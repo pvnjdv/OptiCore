@@ -596,7 +596,7 @@
   background-color: var(--theme-surface);
   border-color: var(--theme-border);
 }
-.layout .main-content :is(input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']), select, textarea):focus {
+.layout .main-content :is(input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']), select, textarea:not(.chat-composer-input)):focus {
   outline: 2px solid color-mix(in srgb, var(--theme-primary), transparent 55%);
   outline-offset: 1px;
   border-color: var(--theme-primary);

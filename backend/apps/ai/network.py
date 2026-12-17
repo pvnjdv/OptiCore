@@ -3,10 +3,11 @@ from contextlib import contextmanager
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import AgentActivity
+from .models import AgentActivity, MessageThread, ThreadMessage
 from .workspace import Workspace
 
 SHARED_TOPICS = {
@@ -40,8 +41,10 @@ def person_card(user):
 
 
 @contextmanager
-def track_activity(agent, operation):
-    activity = AgentActivity.objects.create(agent=agent, operation=operation)
+def track_activity(agent, operation, requester=None, topic=''):
+    activity = AgentActivity.objects.create(
+        agent=agent, operation=operation, requester=requester, topic=topic,
+    )
     try:
         yield
     except Exception:
@@ -68,24 +71,60 @@ class AgentNetwork:
         target = directory().filter(pk=agent_id).first()
         if not target:
             return {'error': 'Agent is unavailable.'}
-        return self.share(target, topic)
-
-    def share(self, target, topic):
-        if topic != 'profile' and topic not in SHARED_TOPICS:
+        if target.pk == self.requester.pk:
+            return {'error': 'Choose another agent.'}
+        if not valid_topic(topic):
             return {'error': 'Choose profile, tasks, attendance, leave, or goals.'}
-        with track_activity(target, 'Workspace lookup'):
-            result = {'agent': person_card(target)}
-            if topic in SHARED_TOPICS:
-                model, scope, relation, fields = SHARED_TOPICS[topic]
-                visible = Workspace(self.requester).scope(apps.get_model(model).objects.all(), scope)
-                rows = visible.filter(**{relation: target})
-                result['visible_record_count'] = rows.count()
-                result[topic] = [
-                    {key: value if isinstance(value, (str, int, float)) or value is None else str(value)
-                     for key, value in row.items()}
-                    for row in rows.order_by('-pk').values(*fields)[:20]
-                ]
-            return result
+        with track_activity(target, 'Agent consultation', requester=self.requester, topic=topic):
+            result = self.share(target, topic, record_activity=False)
+            self.save_exchange(target, topic, result)
+        return result
+
+    def share(self, target, topic, record_activity=True):
+        if not valid_topic(topic):
+            return {'error': 'Choose profile, tasks, attendance, leave, or goals.'}
+        if record_activity:
+            with track_activity(target, 'Workspace lookup', requester=self.requester, topic=topic):
+                return self.share(target, topic, record_activity=False)
+        result = {'agent': person_card(target)}
+        if topic in SHARED_TOPICS:
+            model, scope, relation, fields = SHARED_TOPICS[topic]
+            visible = Workspace(self.requester).scope(apps.get_model(model).objects.all(), scope)
+            rows = visible.filter(**{relation: target})
+            result['visible_record_count'] = rows.count()
+            result[topic] = [
+                {key: value if isinstance(value, (str, int, float)) or value is None else str(value)
+                 for key, value in row.items()}
+                for row in rows.order_by('-pk').values(*fields)[:20]
+            ]
+        return result
+
+    def save_exchange(self, target, topic, result):
+        card = result['agent']
+        if topic == 'profile':
+            details = [card['name'], card['employee_id'], card['position'], card['department']]
+            response = ' · '.join(filter(None, details))
+        else:
+            count = result['visible_record_count']
+            response = f'{count} {topic} record(s) available to the requesting account.'
+            if result[topic]:
+                records = (' · '.join(str(value) for value in row.values() if value is not None)
+                           for row in result[topic])
+                response += '\n\n' + '\n'.join(f'- {row}' for row in records)
+        with transaction.atomic():
+            thread, _ = MessageThread.objects.get_or_create(
+                kind=MessageThread.Kind.AGENTS, owner=self.requester, partner=target,
+            )
+            ThreadMessage.objects.bulk_create([
+                ThreadMessage(thread=thread, sender=self.requester, is_agent=True,
+                              text=f'Please share the {topic} records available to my account.'),
+                ThreadMessage(thread=thread, sender=target, is_agent=True, text=response),
+            ])
+            thread.save(update_fields=['updated_at'])
+
+
+def valid_topic(topic):
+    return topic == 'profile' or topic in SHARED_TOPICS
 
 
 def search_directory(queryset, search):

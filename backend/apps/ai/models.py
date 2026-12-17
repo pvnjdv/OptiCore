@@ -62,7 +62,9 @@ class ThreadMessage(models.Model):
 
 class AgentActivity(models.Model):
     agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='agent_activity')
+    requester = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
     operation = models.CharField(max_length=32)
+    topic = models.CharField(max_length=32, blank=True)
     status = models.CharField(max_length=12, default='running')
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

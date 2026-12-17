@@ -168,6 +168,43 @@ class AssistantTests(TestCase):
         result = AgentNetwork(self.worker.user).ask_coworker_agent(self.outsider.user_id, 'tasks')
         self.assertEqual(result['visible_record_count'], 0)
 
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('google.genai.Client')
+    def test_agent_consultation_appears_in_inbox_and_scoped_logs(self, gemini):
+        from types import SimpleNamespace
+
+        def consult(*, config, **kwargs):
+            tool = next(tool for tool in config.tools if tool.__name__ == 'ask_coworker_agent')
+            result = tool(self.worker.user_id, 'tasks')
+            return SimpleNamespace(text=result['tasks'][0]['title'])
+
+        gemini.return_value.models.generate_content.side_effect = consult
+        self.client.force_authenticate(self.manager.user)
+        chat = self.client.post('/api/v1/ai/conversations/').data
+        reply = self.client.post('/api/v1/ai/chat/', {
+            'conversation_id': chat['id'], 'message': 'Ask E1 Agent about their tasks',
+        }, format='json')
+        self.assertEqual(reply.data['response'], 'Visible work')
+        threads = self.client.get('/api/v1/ai/message-threads/?kind=agents').data
+        self.assertEqual(len(threads), 1)
+        messages = self.client.get(f"/api/v1/ai/message-threads/{threads[0]['id']}/").data['messages']
+        self.assertEqual([item['sender'] for item in messages], [self.manager.user_id, self.worker.user_id])
+        self.assertTrue(all(item['is_agent'] for item in messages))
+        self.assertIn('Visible work', messages[1]['text'])
+        self.assertNotIn('Private other work', messages[1]['text'])
+
+        log_path = f'/api/v1/ai/agent-activity/{self.worker.user_id}/logs/'
+        self.assertEqual(self.client.get(log_path).data[0]['requester']['id'], self.manager.user_id)
+        graph = self.client.get('/api/v1/ai/agent-activity/').data
+        manager = next(agent for agent in graph if agent['id'] == self.manager.user_id)
+        self.assertIn(self.worker.user_id, manager['connections'])
+
+        self.client.force_authenticate(self.outsider.user)
+        self.assertEqual(self.client.get(log_path).data, [])
+        graph = self.client.get('/api/v1/ai/agent-activity/').data
+        manager = next(agent for agent in graph if agent['id'] == self.manager.user_id)
+        self.assertEqual(manager['connections'], [])
+
     def test_page_metrics_use_the_requesters_workspace_scope(self):
         Task.objects.update(status='COMPLETED')
         url = '/api/v1/ai/page-metrics/?section=tasks'
