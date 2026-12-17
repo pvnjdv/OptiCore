@@ -1,13 +1,540 @@
 {
   "password": "DemoPass123!",
-  "department": {"name": "Engineering", "description": "Product and platform development"},
-  "manager": {"email": "manager@demo.local", "first_name": "Maya", "last_name": "Patel", "employee_id": "DEMO-M01", "position": "Engineering Manager", "salary": "90000"},
-  "employees": [
-    {"email": "employee@demo.local", "first_name": "Alex", "last_name": "Shah", "employee_id": "DEMO-E01", "position": "Software Engineer", "salary": "60000"},
-    {"email": "employee2@demo.local", "first_name": "Jordan", "last_name": "Lee", "employee_id": "DEMO-E02", "position": "Designer", "salary": "55000"}
+  "departments": [
+    {
+      "name": "Engineering",
+      "description": "Product and platform development"
+    },
+    {
+      "name": "Product",
+      "description": "Product planning and design"
+    },
+    {
+      "name": "Operations",
+      "description": "Business operations and internal services"
+    },
+    {
+      "name": "Customer Success",
+      "description": "Customer support and onboarding"
+    },
+    {
+      "name": "Finance",
+      "description": "Financial planning and reporting"
+    }
   ],
-  "leave_types": [{"name": "Annual Leave", "days_allowed_per_year": 20}, {"name": "Sick Leave", "days_allowed_per_year": 5}],
-  "project": {"name": "Demo product", "description": "Example work for the demo team", "status": "IN_PROGRESS"},
-  "tasks": [{"title": "Build dashboard", "employee_index": 0, "status": "IN_PROGRESS"}, {"title": "Review designs", "employee_index": 1, "status": "TODO"}],
-  "goal": {"title": "Complete onboarding", "target_value": 100, "progress_value": 40, "unit": "%"}
+  "managers": [
+    {
+      "email": "manager@demo.local",
+      "first_name": "Maya",
+      "last_name": "Patel",
+      "employee_id": "DEMO-M01",
+      "position": "Engineering Manager",
+      "salary": "90000",
+      "department": "Engineering"
+    },
+    {
+      "email": "manager2@demo.local",
+      "first_name": "Noah",
+      "last_name": "Reed",
+      "employee_id": "DEMO-M02",
+      "position": "Product Manager",
+      "salary": "92500",
+      "department": "Product"
+    },
+    {
+      "email": "manager3@demo.local",
+      "first_name": "Aisha",
+      "last_name": "Khan",
+      "employee_id": "DEMO-M03",
+      "position": "Operations Manager",
+      "salary": "95000",
+      "department": "Operations"
+    },
+    {
+      "email": "manager4@demo.local",
+      "first_name": "Daniel",
+      "last_name": "Chen",
+      "employee_id": "DEMO-M04",
+      "position": "Customer Success Manager",
+      "salary": "97500",
+      "department": "Customer Success"
+    },
+    {
+      "email": "manager5@demo.local",
+      "first_name": "Sofia",
+      "last_name": "Garcia",
+      "employee_id": "DEMO-M05",
+      "position": "Finance Manager",
+      "salary": "100000",
+      "department": "Finance"
+    }
+  ],
+  "employees": [
+    {
+      "email": "employee@demo.local",
+      "first_name": "Alex",
+      "last_name": "Shah",
+      "employee_id": "DEMO-E01",
+      "position": "Software Engineer",
+      "salary": "55000",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee2@demo.local",
+      "first_name": "Jordan",
+      "last_name": "Lee",
+      "employee_id": "DEMO-E02",
+      "position": "Designer",
+      "salary": "57300",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee3@demo.local",
+      "first_name": "Priya",
+      "last_name": "Kapoor",
+      "employee_id": "DEMO-E03",
+      "position": "Software Engineer",
+      "salary": "59600",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee4@demo.local",
+      "first_name": "Liam",
+      "last_name": "Smith",
+      "employee_id": "DEMO-E04",
+      "position": "Software Engineer",
+      "salary": "61900",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee5@demo.local",
+      "first_name": "Olivia",
+      "last_name": "Brown",
+      "employee_id": "DEMO-E05",
+      "position": "Software Engineer",
+      "salary": "64200",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee6@demo.local",
+      "first_name": "Ethan",
+      "last_name": "Wilson",
+      "employee_id": "DEMO-E06",
+      "position": "Software Engineer",
+      "salary": "66500",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee7@demo.local",
+      "first_name": "Nina",
+      "last_name": "Roy",
+      "employee_id": "DEMO-E07",
+      "position": "Software Engineer",
+      "salary": "68800",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee8@demo.local",
+      "first_name": "Arjun",
+      "last_name": "Singh",
+      "employee_id": "DEMO-E08",
+      "position": "Software Engineer",
+      "salary": "71100",
+      "department": "Engineering",
+      "manager": "manager@demo.local"
+    },
+    {
+      "email": "employee9@demo.local",
+      "first_name": "Chloe",
+      "last_name": "Martin",
+      "employee_id": "DEMO-E09",
+      "position": "Product Designer",
+      "salary": "55500",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee10@demo.local",
+      "first_name": "Amir",
+      "last_name": "Hassan",
+      "employee_id": "DEMO-E10",
+      "position": "Product Designer",
+      "salary": "57800",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee11@demo.local",
+      "first_name": "Grace",
+      "last_name": "Young",
+      "employee_id": "DEMO-E11",
+      "position": "Product Designer",
+      "salary": "60100",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee12@demo.local",
+      "first_name": "Lucas",
+      "last_name": "Allen",
+      "employee_id": "DEMO-E12",
+      "position": "Product Designer",
+      "salary": "62400",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee13@demo.local",
+      "first_name": "Zara",
+      "last_name": "Ali",
+      "employee_id": "DEMO-E13",
+      "position": "Product Designer",
+      "salary": "64700",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee14@demo.local",
+      "first_name": "Mason",
+      "last_name": "Walker",
+      "employee_id": "DEMO-E14",
+      "position": "Product Designer",
+      "salary": "67000",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee15@demo.local",
+      "first_name": "Isha",
+      "last_name": "Das",
+      "employee_id": "DEMO-E15",
+      "position": "Product Designer",
+      "salary": "69300",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee16@demo.local",
+      "first_name": "Elena",
+      "last_name": "Rivera",
+      "employee_id": "DEMO-E16",
+      "position": "Product Designer",
+      "salary": "71600",
+      "department": "Product",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "email": "employee17@demo.local",
+      "first_name": "Owen",
+      "last_name": "King",
+      "employee_id": "DEMO-E17",
+      "position": "Operations Specialist",
+      "salary": "56000",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee18@demo.local",
+      "first_name": "Ravi",
+      "last_name": "Mehta",
+      "employee_id": "DEMO-E18",
+      "position": "Operations Specialist",
+      "salary": "58300",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee19@demo.local",
+      "first_name": "Mia",
+      "last_name": "Scott",
+      "employee_id": "DEMO-E19",
+      "position": "Operations Specialist",
+      "salary": "60600",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee20@demo.local",
+      "first_name": "Leo",
+      "last_name": "Hall",
+      "employee_id": "DEMO-E20",
+      "position": "Operations Specialist",
+      "salary": "62900",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee21@demo.local",
+      "first_name": "Anika",
+      "last_name": "Rao",
+      "employee_id": "DEMO-E21",
+      "position": "Operations Specialist",
+      "salary": "65200",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee22@demo.local",
+      "first_name": "Evelyn",
+      "last_name": "Adams",
+      "employee_id": "DEMO-E22",
+      "position": "Operations Specialist",
+      "salary": "67500",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee23@demo.local",
+      "first_name": "Aarav",
+      "last_name": "Joshi",
+      "employee_id": "DEMO-E23",
+      "position": "Operations Specialist",
+      "salary": "69800",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee24@demo.local",
+      "first_name": "Isabella",
+      "last_name": "Nelson",
+      "employee_id": "DEMO-E24",
+      "position": "Operations Specialist",
+      "salary": "72100",
+      "department": "Operations",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "email": "employee25@demo.local",
+      "first_name": "Sam",
+      "last_name": "Turner",
+      "employee_id": "DEMO-E25",
+      "position": "Customer Success Specialist",
+      "salary": "56500",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee26@demo.local",
+      "first_name": "Meera",
+      "last_name": "Nair",
+      "employee_id": "DEMO-E26",
+      "position": "Customer Success Specialist",
+      "salary": "58800",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee27@demo.local",
+      "first_name": "Henry",
+      "last_name": "Baker",
+      "employee_id": "DEMO-E27",
+      "position": "Customer Success Specialist",
+      "salary": "61100",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee28@demo.local",
+      "first_name": "Fatima",
+      "last_name": "Ahmed",
+      "employee_id": "DEMO-E28",
+      "position": "Customer Success Specialist",
+      "salary": "63400",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee29@demo.local",
+      "first_name": "James",
+      "last_name": "Carter",
+      "employee_id": "DEMO-E29",
+      "position": "Customer Success Specialist",
+      "salary": "65700",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee30@demo.local",
+      "first_name": "Tara",
+      "last_name": "Gupta",
+      "employee_id": "DEMO-E30",
+      "position": "Customer Success Specialist",
+      "salary": "68000",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee31@demo.local",
+      "first_name": "Hugo",
+      "last_name": "Perez",
+      "employee_id": "DEMO-E31",
+      "position": "Customer Success Specialist",
+      "salary": "70300",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee32@demo.local",
+      "first_name": "Layla",
+      "last_name": "Farah",
+      "employee_id": "DEMO-E32",
+      "position": "Customer Success Specialist",
+      "salary": "72600",
+      "department": "Customer Success",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "email": "employee33@demo.local",
+      "first_name": "Ryan",
+      "last_name": "Mitchell",
+      "employee_id": "DEMO-E33",
+      "position": "Financial Analyst",
+      "salary": "57000",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "email": "employee34@demo.local",
+      "first_name": "Sara",
+      "last_name": "Iqbal",
+      "employee_id": "DEMO-E34",
+      "position": "Financial Analyst",
+      "salary": "59300",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "email": "employee35@demo.local",
+      "first_name": "David",
+      "last_name": "Cooper",
+      "employee_id": "DEMO-E35",
+      "position": "Financial Analyst",
+      "salary": "61600",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "email": "employee36@demo.local",
+      "first_name": "Kiran",
+      "last_name": "Pillai",
+      "employee_id": "DEMO-E36",
+      "position": "Financial Analyst",
+      "salary": "63900",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "email": "employee37@demo.local",
+      "first_name": "Ava",
+      "last_name": "Murphy",
+      "employee_id": "DEMO-E37",
+      "position": "Financial Analyst",
+      "salary": "66200",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "email": "employee38@demo.local",
+      "first_name": "Ben",
+      "last_name": "Evans",
+      "employee_id": "DEMO-E38",
+      "position": "Financial Analyst",
+      "salary": "68500",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "email": "employee39@demo.local",
+      "first_name": "Leah",
+      "last_name": "Lewis",
+      "employee_id": "DEMO-E39",
+      "position": "Financial Analyst",
+      "salary": "70800",
+      "department": "Finance",
+      "manager": "manager5@demo.local"
+    }
+  ],
+  "leave_types": [
+    {
+      "name": "Annual Leave",
+      "days_allowed_per_year": 20
+    },
+    {
+      "name": "Sick Leave",
+      "days_allowed_per_year": 5
+    },
+    {
+      "name": "Personal Leave",
+      "days_allowed_per_year": 3
+    }
+  ],
+  "projects": [
+    {
+      "name": "Demo product",
+      "description": "Synthetic demo project: demo product.",
+      "status": "IN_PROGRESS",
+      "manager": "manager@demo.local"
+    },
+    {
+      "name": "Platform reliability",
+      "description": "Synthetic demo project: platform reliability.",
+      "status": "IN_PROGRESS",
+      "manager": "manager@demo.local"
+    },
+    {
+      "name": "Customer research",
+      "description": "Synthetic demo project: customer research.",
+      "status": "PLANNING",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "name": "Design system",
+      "description": "Synthetic demo project: design system.",
+      "status": "IN_PROGRESS",
+      "manager": "manager2@demo.local"
+    },
+    {
+      "name": "Operations automation",
+      "description": "Synthetic demo project: operations automation.",
+      "status": "IN_PROGRESS",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "name": "Office expansion",
+      "description": "Synthetic demo project: office expansion.",
+      "status": "ON_HOLD",
+      "manager": "manager3@demo.local"
+    },
+    {
+      "name": "Customer onboarding",
+      "description": "Synthetic demo project: customer onboarding.",
+      "status": "IN_PROGRESS",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "name": "Support knowledge base",
+      "description": "Synthetic demo project: support knowledge base.",
+      "status": "COMPLETED",
+      "manager": "manager4@demo.local"
+    },
+    {
+      "name": "Budget planning",
+      "description": "Synthetic demo project: budget planning.",
+      "status": "PLANNING",
+      "manager": "manager5@demo.local"
+    },
+    {
+      "name": "Financial reporting",
+      "description": "Synthetic demo project: financial reporting.",
+      "status": "IN_PROGRESS",
+      "manager": "manager5@demo.local"
+    }
+  ]
 }

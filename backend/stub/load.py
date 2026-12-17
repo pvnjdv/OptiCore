@@ -39,9 +39,14 @@ def main():
     call_command('migrate', interactive=False, verbosity=0)
     today = timezone.localdate()
     with transaction.atomic():
-        department, _ = Department.objects.get_or_create(name=data['department']['name'], defaults={'description': data['department']['description']})
-        demo_emails = {data['manager']['email'].lower(), *(item['email'].lower() for item in data['employees'])}
-        if settings.ADMIN_EMAIL and settings.ADMIN_EMAIL in demo_emails:
+        departments = {
+            item['name']: Department.objects.get_or_create(
+                name=item['name'], defaults={'description': item['description']}
+            )[0]
+            for item in data['departments']
+        }
+        demo_emails = {item['email'].lower() for item in [*data['managers'], *data['employees']]}
+        if settings.ADMIN_EMAIL and settings.ADMIN_EMAIL.lower() in demo_emails:
             raise ValueError('The admin email must differ from demo manager and employee emails.')
         admin = None
         if settings.ADMIN_EMAIL:
@@ -52,7 +57,7 @@ def main():
                 admin.set_unusable_password()
                 admin.save(update_fields=['password'])
 
-        def person(item, role, manager=None):
+        def person(item, role, manager=None, index=0):
             user, created = User.objects.get_or_create(email=item['email'], defaults={
                 'first_name': item['first_name'], 'last_name': item['last_name'], 'role': role,
                 'is_approved': True, 'approval_status': 'APPROVED', 'must_change_password': True,
@@ -61,40 +66,110 @@ def main():
                 user.set_password(data['password'])
                 user.save(update_fields=['password'])
             employee, _ = Employee.objects.get_or_create(user=user, defaults={
-                'employee_id': item['employee_id'], 'position': item['position'], 'department': department,
-                'manager': manager, 'hire_date': today - timezone.timedelta(days=180), 'salary': item['salary'],
+                'employee_id': item['employee_id'], 'position': item['position'],
+                'department': departments[item['department']], 'manager': manager,
+                'hire_date': today - timezone.timedelta(days=90 + index * 17), 'salary': item['salary'],
+                'address': ['Mumbai', 'Pune', 'Bengaluru', 'Hyderabad', 'Delhi'][index % 5],
             })
             return employee
 
-        manager = person(data['manager'], 'MANAGER')
-        employees = [person(item, 'EMPLOYEE', manager) for item in data['employees']]
-        types = [LeaveType.objects.get_or_create(name=item['name'], defaults={'days_allowed_per_year': item['days_allowed_per_year']})[0] for item in data['leave_types']]
-        project, _ = Project.objects.get_or_create(name=data['project']['name'], manager=manager, defaults={
-            'description': data['project']['description'], 'status': data['project']['status'], 'start_date': today - timezone.timedelta(days=30),
-        })
-        for item in data['tasks']:
-            employee = employees[item['employee_index']]
-            ProjectMember.objects.get_or_create(project=project, employee=employee)
-            Task.objects.get_or_create(project=project, assigned_to=employee, title=item['title'], defaults={'created_by': manager, 'status': item['status'], 'due_date': today + timezone.timedelta(days=7)})
-        for employee in [manager, *employees]:
-            AttendanceRecord.objects.get_or_create(employee=employee, date=today, defaults={'status': 'PRESENT', 'clock_in_time': timezone.now()})
-        LeaveRequest.objects.get_or_create(employee=employees[0], leave_type=types[0], start_date=today + timezone.timedelta(days=14), defaults={
-            'end_date': today + timezone.timedelta(days=15), 'days_requested': 2, 'reason': 'Demo leave request',
-        })
-        goal = data['goal']
-        Goal.objects.get_or_create(owner=employees[0].user, title=goal['title'], defaults={
-            'target_value': goal['target_value'], 'progress_value': goal['progress_value'], 'unit': goal['unit'], 'status': 'IN_PROGRESS',
-        })
-        Review.objects.get_or_create(employee=employees[0].user, reviewer=manager.user, review_type='MANAGER', defaults={'period_start': today - timezone.timedelta(days=90), 'period_end': today, 'summary': 'Demo review for the current period.', 'overall_rating': 4, 'status': 'SUBMITTED'})
-        Notification.objects.get_or_create(recipient=employees[0].user, title='Demo task assigned', defaults={'message': 'Your demo task is ready to review.', 'notification_type': 'TASK_ASSIGNED'})
-        Notification.objects.get_or_create(recipient=manager.user, title='Demo team update', defaults={'message': 'Your demo team and projects are ready.', 'notification_type': 'INFO'})
+        managers = {item['email']: person(item, 'MANAGER', index=i)
+                    for i, item in enumerate(data['managers'])}
+        employees = [person(item, 'EMPLOYEE', managers[item['manager']], i)
+                     for i, item in enumerate(data['employees'])]
+        for item in data['managers']:
+            department = departments[item['department']]
+            if department.head_id is None:
+                department.head = managers[item['email']]
+                department.save(update_fields=['head'])
+        types = [LeaveType.objects.get_or_create(name=item['name'], defaults={
+            'days_allowed_per_year': item['days_allowed_per_year']
+        })[0] for item in data['leave_types']]
+
+        task_statuses = ['TODO', 'IN_PROGRESS', 'REVIEW', 'COMPLETED']
+        priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
+        for project_index, item in enumerate(data['projects']):
+            manager = managers[item['manager']]
+            project, _ = Project.objects.get_or_create(name=item['name'], manager=manager, defaults={
+                'description': item['description'], 'status': item['status'],
+                'start_date': today - timezone.timedelta(days=30 + 7 * project_index),
+                'end_date': today + timezone.timedelta(days=60), 'budget': Decimal('125000'),
+            })
+            team = [employee for employee in employees if employee.manager_id == manager.id]
+            for index, employee in enumerate(team):
+                ProjectMember.objects.get_or_create(project=project, employee=employee)
+                state = 'COMPLETED' if project.status == 'COMPLETED' else task_statuses[(index + project_index) % 4]
+                Task.objects.get_or_create(project=project, assigned_to=employee,
+                    title=f'{item["name"]}: work item {index + 1}', defaults={
+                        'created_by': manager, 'status': state, 'priority': priorities[index % 4],
+                        'description': 'Synthetic work item for testing team workflows.',
+                        'due_date': today + timezone.timedelta(days=(index - 3) * 3),
+                        'estimated_hours': 8 + index,
+                    })
+
+        for index, employee in enumerate([*managers.values(), *employees]):
+            for days_ago in range(1, 8):
+                date = today - timezone.timedelta(days=days_ago)
+                if date.weekday() >= 5:
+                    continue
+                absent = (index + days_ago) % 13 == 0
+                start = timezone.make_aware(timezone.datetime.combine(date, timezone.datetime.min.time())) + timezone.timedelta(hours=9)
+                duration = 4 if (index + days_ago) % 11 == 0 else (9 if index % 6 == 0 else 8)
+                AttendanceRecord.objects.get_or_create(employee=employee, date=date, defaults={
+                    'status': 'ABSENT' if absent else 'PRESENT',
+                    'clock_in_time': None if absent else start,
+                    'clock_out_time': None if absent else start + timezone.timedelta(hours=duration),
+                })
+            if index % 4 != 0:
+                AttendanceRecord.objects.get_or_create(employee=employee, date=today, defaults={
+                    'status': 'PRESENT', 'clock_in_time': timezone.now(),
+                })
+
+        leave_statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']
+        goal_statuses = ['OPEN', 'IN_PROGRESS', 'IN_PROGRESS', 'ACHIEVED']
+        for index, employee in enumerate(employees):
+            if index % 2 == 0:
+                leave_status = leave_statuses[(index // 2) % 4]
+                start_date = today + timezone.timedelta(days=10 + index)
+                LeaveRequest.objects.get_or_create(employee=employee, leave_type=types[index % len(types)],
+                    start_date=start_date, defaults={
+                        'end_date': start_date + timezone.timedelta(days=1), 'days_requested': 2,
+                        'reason': 'Synthetic leave request for demo workflows.', 'status': leave_status,
+                        'approved_by': employee.manager if leave_status in ('APPROVED', 'REJECTED') else None,
+                        'rejection_reason': 'Team coverage unavailable.' if leave_status == 'REJECTED' else None,
+                        'processed_on': timezone.now() if leave_status in ('APPROVED', 'REJECTED') else None,
+                    })
+            goal_state = goal_statuses[index % 4]
+            Goal.objects.get_or_create(owner=employee.user, title='Demo: quarterly development goal', defaults={
+                'target_value': 100, 'progress_value': [0, 30, 65, 100][index % 4], 'unit': '%',
+                'status': goal_state, 'due_date': today + timezone.timedelta(days=45),
+            })
+            if index % 3 == 0:
+                Review.objects.get_or_create(employee=employee.user, reviewer=employee.manager.user,
+                    review_type='MANAGER', period_start=today - timezone.timedelta(days=90), period_end=today,
+                    defaults={'summary': 'Synthetic quarterly review.', 'overall_rating': 3 + index % 3,
+                              'status': 'DRAFT' if index % 2 else 'SUBMITTED'})
+            Notification.objects.get_or_create(recipient=employee.user, title='Demo task assigned', defaults={
+                'message': 'Your demo projects and tasks are ready.', 'notification_type': 'TASK_ASSIGNED',
+            })
+            SalaryStructure.objects.get_or_create(employee=employee.user, defaults={
+                'basic': employee.salary, 'annual_ctc': Decimal(str(employee.salary)) * 12,
+            })
+        for manager in managers.values():
+            Notification.objects.get_or_create(recipient=manager.user, title='Demo team update', defaults={
+                'message': 'Your demo team and projects are ready.', 'notification_type': 'INFO',
+            })
         if admin:
-            Notification.objects.get_or_create(recipient=admin, title='Demo workspace ready', defaults={'message': 'Demo employees, tasks and reports are available.', 'notification_type': 'INFO'})
+            Notification.objects.get_or_create(recipient=admin, title='Demo workspace ready', defaults={
+                'message': 'Demo employees, tasks and reports are available.', 'notification_type': 'INFO',
+            })
+        payroll, _ = PayrollRun.objects.get_or_create(year=today.year, month=today.month,
+            defaults={'created_by': next(iter(managers.values())).user, 'processed': True})
         for employee in employees:
-            SalaryStructure.objects.get_or_create(employee=employee.user, defaults={'basic': employee.salary, 'annual_ctc': Decimal(str(employee.salary)) * 12})
-        payroll, _ = PayrollRun.objects.get_or_create(year=today.year, month=today.month, defaults={'created_by': manager.user, 'processed': True})
-        for employee in employees:
-            Payslip.objects.get_or_create(payroll_run=payroll, employee=employee.user, defaults={'gross_salary': employee.salary, 'total_deductions': 0, 'net_salary': employee.salary, 'components': {'basic': float(employee.salary)}})
+            Payslip.objects.get_or_create(payroll_run=payroll, employee=employee.user, defaults={
+                'gross_salary': employee.salary, 'total_deductions': 0, 'net_salary': employee.salary,
+                'components': {'basic': float(employee.salary)},
+            })
     print('Demo data ready in backend/stub/demo.sqlite3. Normal application data was not changed.')
 
 
