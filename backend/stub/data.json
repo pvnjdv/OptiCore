@@ -1,4 +1,33 @@
 {
+  "message_exchanges": {
+    "team_check_in": [
+      "Can you post the latest progress in Tasks before our check-in?",
+      "Yes. I’m finishing the review and will add an update before the meeting.",
+      "Thanks. Please flag anything that needs a decision from me."
+    ],
+    "peer_handoff": [
+      "I’ve added the handoff notes to the task. Could you check the acceptance criteria?",
+      "I’ll review them this afternoon and leave any questions on the task."
+    ],
+    "hr_check_in": [
+      "Please check your team’s onboarding and leave approvals before Friday.",
+      "I’ll review the queues and send you any items that need HR input."
+    ],
+    "meet_manager_agent": [
+      "What can I ask you about?",
+      "I can share my owner’s workspace profile and help you find task, attendance, leave, or goal records available to you.",
+      "Where should I check for a task update?",
+      "Open **Tasks** and select the item to see its current status and activity."
+    ],
+    "team_agent_check_in": [
+      "Where should I check the latest task updates for your owner?",
+      "Open **Projects & Tasks** and check the activity on items assigned to my owner. That shows the latest status and comments."
+    ],
+    "ask_hr_agent": [
+      "Where can I review a pending leave request?",
+      "Open **Leave Approvals** to review requests for your team. Select a request to see its dates and status."
+    ]
+  },
   "password": "DemoPass123!",
   "departments": [
     {

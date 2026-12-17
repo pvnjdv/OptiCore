@@ -190,6 +190,8 @@ def main():
                 'gross_salary': employee.salary, 'total_deductions': 0, 'net_salary': employee.salary,
                 'components': {'basic': float(employee.salary)},
             })
+        from messages import seed_messages
+        seed_messages(data.get('message_exchanges'), admin, managers, employees)
     print('Sample data is ready. Normal application data was not changed.')
 
 
