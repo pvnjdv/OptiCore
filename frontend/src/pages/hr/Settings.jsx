@@ -74,6 +74,12 @@ const Settings = () => {
     if (logoInput.current) logoInput.current.value = '';
   };
 
+  const resetTheme = () => {
+    setTheme(current => ({ ...current, ...themeDefaults }));
+    setColorRevision(value => value + 1);
+    setDirty(true);
+  };
+
   const handleSave = async (event) => {
     event.preventDefault();
     if (!name.trim()) {
@@ -134,7 +140,7 @@ const Settings = () => {
             <small>Choose an image up to 2 MB.</small>
             {branding.logo && <label className="branding-remove"><input type="checkbox" checked={removeLogo} onChange={event => { setRemoveLogo(event.target.checked); setLogo(null); setDirty(true); if (logoInput.current) logoInput.current.value = ''; }} /> Remove current logo</label>}
           </div>
-          <div className="branding-actions"><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>{dirty && <button type="button" className="btn btn-secondary" onClick={discard} disabled={saving}>Discard preview</button>}</div>
+          <div className="branding-actions"><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button><button type="button" className="btn btn-secondary" onClick={resetTheme} disabled={saving}>Reset theme to defaults</button>{dirty && <button type="button" className="btn btn-secondary" onClick={discard} disabled={saving}>Discard preview</button>}</div>
           </fieldset>
         </form>
       </div>
