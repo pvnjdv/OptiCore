@@ -39,7 +39,7 @@ const Layout = () => {
     return !current;
   });
 
-  const displayedBranding = { ...branding, ...previewBranding };
+  const displayedBranding = { ...branding, ...previewBranding, ...(previewBranding ? { logo_display: previewBranding.logo } : {}) };
   const theme = { ...themeDefaults, ...displayedBranding };
   const themeStyle = {
     '--theme-primary': theme.primary_color,

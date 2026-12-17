@@ -7,12 +7,45 @@ from rest_framework.permissions import IsAuthenticated
 from core.permissions import IsHROrAdmin
 from .models import WebsiteSettings
 import re
+import hashlib
+from io import BytesIO
+from PIL import Image, ImageOps
+from django.core.files.base import ContentFile
 
 
 class WebsiteSettingsSerializer(serializers.ModelSerializer):
+    logo_display = serializers.SerializerMethodField()
+
     class Meta:
         model = WebsiteSettings
-        fields = ('name', 'logo', 'primary_color', 'background_color', 'surface_color', 'text_color', 'font_family', 'button_style')
+        fields = ('name', 'logo', 'logo_display', 'primary_color', 'background_color', 'surface_color', 'text_color', 'font_family', 'button_style')
+
+    def get_logo_display(self, obj):
+        if not obj.logo:
+            return None
+        storage = obj.logo.storage
+        name = obj.logo.name
+        # Keep animated logos unchanged; other source files remain untouched.
+        if name.lower().endswith('.gif'):
+            url = obj.logo.url
+        else:
+            thumbnail = f'branding/thumbnails/{hashlib.sha256(name.encode()).hexdigest()}.webp'
+            try:
+                if not storage.exists(thumbnail):
+                    with storage.open(name, 'rb') as source:
+                        with Image.open(source) as image:
+                            image = ImageOps.exif_transpose(image)
+                            image.thumbnail((128, 128), Image.Resampling.LANCZOS)
+                            if image.mode not in ('RGB', 'RGBA'):
+                                image = image.convert('RGBA' if 'transparency' in image.info else 'RGB')
+                            buffer = BytesIO()
+                            image.save(buffer, format='WEBP', quality=85, method=4)
+                            storage.save(thumbnail, ContentFile(buffer.getvalue()))
+                url = storage.url(thumbnail)
+            except (OSError, ValueError):
+                url = obj.logo.url
+        request = self.context.get('request')
+        return request.build_absolute_uri(url) if request else url
 
     def validate(self, attrs):
         for key in ('primary_color', 'background_color', 'surface_color', 'text_color'):

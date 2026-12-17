@@ -52,7 +52,7 @@ const Header = ({ branding }) => {
     <header className="header">
       <div className="header-content">
         <div className="header-left">
-          {branding.logo && <img className="header-logo-image" src={branding.logo} alt="" />}
+          {branding.logo && <img className="header-logo-image" src={branding.logo_display || branding.logo} width="42" height="42" decoding="async" alt="" />}
           <h1 className="logo">{branding.name}</h1>
         </div>
         <div className="header-right">

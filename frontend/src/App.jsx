@@ -1,6 +1,4 @@
-import Assist from './pages/shared/Assist';
-import Playground from './pages/shared/Playground';
-import React, { useEffect } from 'react'
+import React, { Suspense, lazy, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { Toaster } from 'react-hot-toast'
@@ -11,47 +9,50 @@ import Layout from './components/layout/Layout'
 
 // Authentication Pages
 import Login from './pages/auth/Login'
-import ChangePassword from './pages/auth/ChangePassword'
+const ChangePassword = lazy(() => import('./pages/auth/ChangePassword'))
 
 // HR Pages
-import HRDashboard from './pages/hr/Dashboard'
-import Employees from './pages/hr/Employees'
-import HRPerformance from './pages/hr/Performance'
+const HRDashboard = lazy(() => import('./pages/hr/Dashboard'))
+const Employees = lazy(() => import('./pages/hr/Employees'))
+const HRPerformance = lazy(() => import('./pages/hr/Performance'))
 
 // Manager Pages
-import ManagerDashboard from './pages/manager/Dashboard'
-import ManagerPerformance from './pages/manager/Performance'
-import ManagerTeam from './pages/manager/Team'
-import ManagerTasks from './pages/manager/Tasks'
-import Departments from './pages/hr/Departments'
-import Leaves from './pages/hr/Leaves'
-import Payroll from './pages/hr/Payroll'
-import SkillAnalysis from './pages/hr/SkillAnalysis'
-import Reports from './pages/hr/Reports'
-import Settings from './pages/hr/Settings'
-import AdminProfile from './pages/hr/AdminProfile'
-import AdminTasks from './pages/hr/Tasks'
+const ManagerDashboard = lazy(() => import('./pages/manager/Dashboard'))
+const ManagerPerformance = lazy(() => import('./pages/manager/Performance'))
+const ManagerTeam = lazy(() => import('./pages/manager/Team'))
+const ManagerTasks = lazy(() => import('./pages/manager/Tasks'))
+const Departments = lazy(() => import('./pages/hr/Departments'))
+const Leaves = lazy(() => import('./pages/hr/Leaves'))
+const Payroll = lazy(() => import('./pages/hr/Payroll'))
+const SkillAnalysis = lazy(() => import('./pages/hr/SkillAnalysis'))
+const Reports = lazy(() => import('./pages/hr/Reports'))
+const Settings = lazy(() => import('./pages/hr/Settings'))
+const AdminProfile = lazy(() => import('./pages/hr/AdminProfile'))
+const AdminTasks = lazy(() => import('./pages/hr/Tasks'))
 
 // Employee Pages
-import EmployeeDashboard from './pages/employee/Dashboard'
-import EmployeePerformance from './pages/employee/Performance'
-import Profile from './pages/employee/Profile'
-import Tasks from './pages/employee/Tasks'
-import MyLeaves from './pages/employee/Leaves'
-import Payslip from './pages/employee/Payslip'
-import AccountSettings from './pages/employee/AccountSettings'
+const EmployeeDashboard = lazy(() => import('./pages/employee/Dashboard'))
+const EmployeePerformance = lazy(() => import('./pages/employee/Performance'))
+const Profile = lazy(() => import('./pages/employee/Profile'))
+const Tasks = lazy(() => import('./pages/employee/Tasks'))
+const MyLeaves = lazy(() => import('./pages/employee/Leaves'))
+const Payslip = lazy(() => import('./pages/employee/Payslip'))
+const AccountSettings = lazy(() => import('./pages/employee/AccountSettings'))
 
 // Shared Pages
-import NotFound from './pages/shared/NotFound'
-import Unauthorized from './pages/shared/Unauthorized'
-import Calendar from './pages/shared/Calendar'
-import AttendanceHistory from './pages/shared/AttendanceHistory'
-import EmployeeDetails from './pages/shared/EmployeeDetails'
-import Documents from './pages/shared/Documents'
+const NotFound = lazy(() => import('./pages/shared/NotFound'))
+const Unauthorized = lazy(() => import('./pages/shared/Unauthorized'))
+const Calendar = lazy(() => import('./pages/shared/Calendar'))
+const AttendanceHistory = lazy(() => import('./pages/shared/AttendanceHistory'))
+const EmployeeDetails = lazy(() => import('./pages/shared/EmployeeDetails'))
+const Documents = lazy(() => import('./pages/shared/Documents'))
 
 // Route Guards
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import RoleBasedRoute from './components/auth/RoleBasedRoute'
+
+const Assist = lazy(() => import('./pages/shared/Assist'))
+const Playground = lazy(() => import('./pages/shared/Playground'))
 
 function App() {
   const dispatch = useDispatch()
@@ -116,6 +117,7 @@ function App() {
         }}
       />
 
+      <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
       <Routes>
         {/* Public Routes */}
         <Route
@@ -248,6 +250,7 @@ function App() {
         <Route path="/unauthorized" element={<Unauthorized />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </div>
   )
 }

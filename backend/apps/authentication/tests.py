@@ -50,6 +50,15 @@ class AdminLoginTests(TestCase):
             result = self.client.patch(url, {'name': 'OptiCore', 'logo': logo}, format='multipart')
             self.assertEqual(result.status_code, 200)
             self.assertTrue(result.data['logo'])
+            self.assertIn('/branding/thumbnails/', result.data['logo_display'])
+            from pathlib import Path
+            from .models import WebsiteSettings
+            original = WebsiteSettings.objects.get(pk=1).logo
+            self.assertTrue(original.storage.exists(original.name))
+            thumbnails = list(Path(media_root, 'branding', 'thumbnails').glob('*.webp'))
+            self.assertEqual(len(thumbnails), 1)
+            with Image.open(thumbnails[0]) as thumb:
+                self.assertLessEqual(max(thumb.size), 128)
             self.assertEqual(self.client.get(url).data['name'], 'OptiCore')
             result = self.client.patch(url, {'logo': ''}, format='multipart')
             self.assertEqual(result.status_code, 200)
