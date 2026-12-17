@@ -1,3 +1,4 @@
+import AgentSettings from '../../components/ai/AgentSettings';
 import SessionSettings from '../../components/auth/SessionSettings';
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
@@ -24,5 +25,5 @@ export default function AccountSettings() {
         {error && <p className="employee-form-error" role="alert">{error}</p>}
         {[['old_password', 'Current password'], ['new_password', 'New password'], ['new_password_confirm', 'Confirm new password']].map(([name, label]) => <div className="form-group" key={name}><label className="form-label" htmlFor={name}>{label}</label><input className="form-control" id={name} name={name} type="password" autoComplete={name === 'old_password' ? 'current-password' : 'new-password'} value={values[name]} onChange={event => setValues({ ...values, [name]: event.target.value })} required /></div>)}
       </form>
-    </div><SessionSettings /></div>;
+    </div><SessionSettings /><AgentSettings /></div>;
 }

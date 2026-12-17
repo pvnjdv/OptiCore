@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import api from '../../services/api';
 import { Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -11,6 +12,8 @@ import {
   ClipboardDocumentListIcon,
   BeakerIcon,
   CalendarDaysIcon,
+  ChatBubbleLeftRightIcon,
+  CommandLineIcon,
   Cog6ToothIcon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon
@@ -20,6 +23,13 @@ import '../../styles/enhanced-sidebar.css';
 const Sidebar = ({ collapsed, onToggle }) => {
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
+
+  const [agentName, setAgentName] = useState('OptiCore Assist');
+  useEffect(() => {
+    const load = () => api.get('/ai/settings/').then(data => setAgentName(data.name)).catch(() => {});
+    load(); window.addEventListener('agent-name-updated', load);
+    return () => window.removeEventListener('agent-name-updated', load);
+  }, [user?.id]);
 
   // Get menu items based on user role
   const getMenuItems = () => {
@@ -57,7 +67,8 @@ const Sidebar = ({ collapsed, onToggle }) => {
     }
   };
 
-  const menuItems = getMenuItems();
+  const prefix = user?.role === 'ADMIN_HR' ? '/hr' : user?.role === 'MANAGER' ? '/manager' : '/employee';
+  const menuItems = [...getMenuItems(), { path: `${prefix}/assist`, label: agentName, icon: ChatBubbleLeftRightIcon }, ...(user?.role !== 'EMPLOYEE' ? [{ path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon }] : [])];
 
   const isActive = (path) => {
     return location.pathname === path || location.pathname.startsWith(path + '/');

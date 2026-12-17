@@ -1,3 +1,5 @@
+import Assist from './pages/shared/Assist';
+import Playground from './pages/shared/Playground';
 import React, { useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
@@ -167,6 +169,8 @@ function App() {
               <RoleBasedRoute allowedRoles={['ADMIN_HR']}>
                 <Routes>
                   <Route path="dashboard" element={<HRDashboard />} />
+                  <Route path="assist" element={<Assist />} />
+                  <Route path="playground" element={<Playground />} />
                   <Route path="calendar" element={<Calendar />} />
                   <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="employees" element={<Employees />} />
@@ -194,6 +198,8 @@ function App() {
               <RoleBasedRoute allowedRoles={['MANAGER']}>
                 <Routes>
                   <Route path="dashboard" element={<ManagerDashboard />} />
+                  <Route path="assist" element={<Assist />} />
+                  <Route path="playground" element={<Playground />} />
                   <Route path="calendar" element={<Calendar />} />
                   <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="performance" element={<ManagerPerformance />} />
@@ -221,6 +227,7 @@ function App() {
                 <RoleBasedRoute allowedRoles={['EMPLOYEE']}>
                   <Routes>
                     <Route path="dashboard" element={<EmployeeDashboard />} />
+                  <Route path="assist" element={<Assist />} />
                     <Route path="calendar" element={<Calendar />} />
                     <Route path="attendance-history" element={<AttendanceHistory />} />
                     <Route path="performance" element={<EmployeePerformance />} />

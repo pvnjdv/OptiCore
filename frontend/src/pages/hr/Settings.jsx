@@ -1,3 +1,4 @@
+import AgentSettings from '../../components/ai/AgentSettings';
 import ChoiceSettings from '../../components/forms/ChoiceSettings';
 import SessionSettings from '../../components/auth/SessionSettings';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -145,7 +146,7 @@ const Settings = () => {
         </form>
       </div>
       <AttendanceSettingsPanel />
-      <SessionSettings />
+      <SessionSettings /><AgentSettings />
       <div className="page-content branding-settings settings-tile"><h2>Leave settings</h2><p>Manage leave types and yearly allowances from the leave requests page.</p><Link className="btn btn-secondary" to="/hr/leaves">Open leave requests</Link></div>
       </div>
     </>

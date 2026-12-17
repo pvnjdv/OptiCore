@@ -33,7 +33,7 @@ export default function HRDashboard() {
     { label: 'Open tasks', value: data.task_counts.open, note: `${data.task_counts.completed} completed` },
     { label: 'Monthly payroll', value: Number(data.payroll_summary.this_month_amount || 0).toLocaleString(), note: 'Net payslips for this month' },
   ];
-  return <div className="overview-page"><div className="page-header"><div><h1 className="page-title">HR dashboard</h1><p className="overview-subtitle">An overview of your organization and outstanding work.</p></div><div className="overview-actions"><button className="btn btn-secondary" onClick={load}>Refresh</button><Link className="btn btn-primary" to="/hr/employees">Employees</Link></div></div>
+  return <div className="overview-page"><div className="page-header"><div><h1 className="page-title">HR dashboard</h1><p className="overview-subtitle">An overview of your organization and outstanding work.</p></div><div className="overview-actions"><Link className="btn btn-secondary" to="/hr/assist?prompt=Summarize%20my%20workspace">Ask my assistant</Link><button className="btn btn-secondary" onClick={load}>Refresh</button><Link className="btn btn-primary" to="/hr/employees">Employees</Link></div></div>
     {error && <p className="employee-form-error" role="alert">{error}</p>}
     {!data ? <div className="overview-panel">{error ? 'Dashboard data is unavailable.' : 'Loading dashboard…'}</div> : <div className="overview-stack">
       <MetricGrid items={metrics} />

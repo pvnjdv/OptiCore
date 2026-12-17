@@ -2,7 +2,6 @@ import React, { createContext, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
-import Chatbot from '../common/Chatbot';
 import './Layout.css';
 import api from '../../services/api';
 
@@ -64,7 +63,6 @@ const Layout = () => {
           <Outlet />
         </main>
       </div>
-      <Chatbot />
     </div>
     </BrandingContext.Provider>
   );
