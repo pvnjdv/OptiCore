@@ -1,3 +1,4 @@
+import TaskDetails from '../../components/tasks/TaskDetails';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -41,7 +42,7 @@ export default function ManagerTasks() {
   return <div><div className="page-header"><h1 className="page-title">Projects and tasks</h1><div className="flex flex-wrap gap-2"><button className="btn btn-secondary" onClick={() => setModal('project')}>Create project</button><button className="btn btn-primary" onClick={() => setModal('task')}>Assign task</button></div></div>
     <div className="page-content">{error && <p role="alert">{error}</p>}<h2 className="text-lg font-semibold mb-4">Projects</h2>
       {!projects.length ? <p>No projects yet.</p> : <div className="department-grid">{projects.map(item => <article className="department-tile" key={item.id}><h3>{item.name}</h3><p>{item.description || 'No description provided.'}</p><small>{item.status.replaceAll('_', ' ')}</small></article>)}</div>}
-      <h2 className="text-lg font-semibold mt-8 mb-4">Assigned tasks</h2>{!tasks.length ? <p>No tasks assigned.</p> : <div className="table-responsive"><table className="table"><thead><tr><th>Task</th><th>Project</th><th>Employee</th><th>Due</th><th>Status</th></tr></thead><tbody>{tasks.map(item => <tr key={item.id}><td>{item.title}</td><td>{item.project_name}</td><td>{item.assigned_to_name}</td><td>{item.due_date || '—'}</td><td>{item.status.replaceAll('_', ' ')}</td></tr>)}</tbody></table></div>}
+      <h2 className="text-lg font-semibold mt-8 mb-4">Assigned tasks</h2>{!tasks.length ? <p>No tasks assigned.</p> : <div className="table-responsive"><table className="table"><thead><tr><th>Task</th><th>Project</th><th>Employee</th><th>Due</th><th>Status</th></tr></thead><tbody>{tasks.map(item => <tr key={item.id}><td><TaskDetails task={item} /></td><td>{item.project_name}</td><td>{item.assigned_to_name}</td><td>{item.due_date || '—'}</td><td>{item.status.replaceAll('_', ' ')}</td></tr>)}</tbody></table></div>}
     </div>
     {modal && <div className="modal-overlay"><div className="modal-content" role="dialog" aria-modal="true" aria-label={modal === 'project' ? 'Create project' : 'Assign task'}><div className="modal-header"><h2>{modal === 'project' ? 'Create project' : 'Assign task'}</h2><button className="modal-close" type="button" onClick={() => setModal('')} aria-label="Close">×</button></div>
       <form onSubmit={submit}>

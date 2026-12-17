@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { downloadDocument } from '../shared/Documents';
 import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
@@ -273,7 +275,7 @@ const Employees = () => {
                         <td>
                           <div>
                             <div style={{ fontWeight: 'bold' }}>
-                              {employee.user_details?.first_name || employee.user?.first_name || ''} {employee.user_details?.last_name || employee.user?.last_name || ''}
+                              <Link to={`/hr/employees/${employee.id}`} className="text-indigo-700 underline">{employee.user_details?.first_name || employee.user?.first_name || ''} {employee.user_details?.last_name || employee.user?.last_name || ''}</Link>
                             </div>
                             <div style={{ fontSize: '0.85rem', color: '#666' }}>
                               {formatRole(employee.user_details?.role || employee.user?.role)}
@@ -851,9 +853,7 @@ const EmployeeDocumentsModal = ({ isOpen, onClose, employee }) => {
                   <div key={doc.id} style={{ border: '1px solid #eee', borderRadius: '6px', padding: '0.75rem' }}>
                     <div style={{ fontWeight: 'bold' }}>{doc.title}</div>
                     <div style={{ fontSize: '0.85rem', color: '#666' }}>{doc.document_type}</div>
-                    {doc.document_url && (
-                      <a href={doc.document_url} target="_blank" rel="noreferrer">View</a>
-                    )}
+                    <button type="button" className="btn btn-secondary" onClick={() => downloadDocument(doc)}>Download</button>
                     <div style={{ marginTop: '0.5rem' }}>
                       <button className="btn btn-danger" style={{ fontSize: '0.8rem' }} onClick={() => handleDelete(doc.id)}>
                         Delete

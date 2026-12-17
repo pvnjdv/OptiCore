@@ -15,6 +15,10 @@ class HolidayViewSet(viewsets.ModelViewSet):
     search_fields = ['name', 'description']
     ordering = ['-date']
 
+    def get_permissions(self):
+        from core.permissions import IsHROrAdmin
+        return [permissions.IsAuthenticated()] if self.action in ('list', 'retrieve', 'upcoming') else [IsHROrAdmin()]
+
     @action(detail=False, methods=['get'])
     def upcoming(self, request):
         """Return upcoming holidays (next 30 days by default)"""

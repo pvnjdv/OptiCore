@@ -67,6 +67,7 @@ const EmployeeDashboard = () => {
         <h1 className="page-title">Employee Dashboard</h1>
       </div>
       <div className="page-content">
+        <div className="mb-4"><a className="btn btn-secondary" href="/employee/attendance-history">Attendance history & corrections</a></div>
         {error && <p role="alert">Could not load dashboard data. Please refresh the page.</p>}
         {!error && <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>

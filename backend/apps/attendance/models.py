@@ -210,3 +210,16 @@ class Attendance(AttendanceRecord):
     """Backward compatibility alias"""
     class Meta:
         proxy = True
+
+
+class AttendanceCorrection(models.Model):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='attendance_corrections')
+    date = models.DateField()
+    proposed_clock_in = models.DateTimeField()
+    proposed_clock_out = models.DateTimeField()
+    reason = models.TextField()
+    status = models.CharField(max_length=10, choices=[('PENDING', 'Pending'), ('APPROVED', 'Approved'), ('REJECTED', 'Rejected')], default='PENDING')
+    reviewed_by = models.ForeignKey('authentication.User', on_delete=models.SET_NULL, null=True, related_name='attendance_corrections_reviewed')
+    review_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Menu } from '@headlessui/react';
 import { BellIcon, UserCircleIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import LogoutButton from '../auth/LogoutButton';
@@ -8,6 +8,7 @@ import api from '../../services/api';
 
 const Header = ({ branding }) => {
   const { user } = useSelector((state) => state.auth);
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const loadNotifications = async () => {
@@ -23,8 +24,15 @@ const Header = ({ branding }) => {
     const timer = setInterval(loadNotifications, 30000);
     return () => clearInterval(timer);
   }, [user?.id]);
-  const markRead = async id => {
-    try { await api.post(`/notifications/${id}/mark_read/`); await loadNotifications(); }
+  const markRead = async item => {
+    try {
+      await api.post(`/notifications/${item.id}/mark_read/`); await loadNotifications();
+      const base = user.role === 'ADMIN_HR' ? '/hr' : user.role === 'MANAGER' ? '/manager' : '/employee';
+      const section = item.title?.startsWith('Attendance correction') ? 'attendance-history'
+        : item.notification_type === 'TASK_ASSIGNED' || item.notification_type === 'PROJECT_UPDATE' ? 'tasks'
+        : item.notification_type === 'LEAVE_REQUEST' ? 'leaves' : null;
+      if (section) navigate(`${base}/${section}`);
+    }
     catch { /* The API client shows the error. */ }
   };
 
@@ -55,7 +63,7 @@ const Header = ({ branding }) => {
                 <Menu.Button className="notification-btn" aria-label={`${unreadCount} unread notifications`}><BellIcon className="h-6 w-6" />{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</Menu.Button>
                 <Menu.Items className="account-menu-items notification-menu">
                   <div className="notification-heading">Unread notifications</div>
-                  {notifications.length ? notifications.map(item => <Menu.Item key={item.id}>{({ active }) => <button className={`account-menu-item notification-item${active ? ' active' : ''}`} onClick={() => markRead(item.id)}><span><strong>{item.title}</strong><small>{item.message}</small></span></button>}</Menu.Item>) : <p className="notification-empty">No unread notifications.</p>}
+                  {notifications.length ? notifications.map(item => <Menu.Item key={item.id}>{({ active }) => <button className={`account-menu-item notification-item${active ? ' active' : ''}`} onClick={() => markRead(item)}><span><strong>{item.title}</strong><small>{item.message}</small></span></button>}</Menu.Item>) : <p className="notification-empty">No unread notifications.</p>}
                 </Menu.Items>
               </Menu>
 

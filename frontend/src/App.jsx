@@ -42,6 +42,10 @@ import AccountSettings from './pages/employee/AccountSettings'
 // Shared Pages
 import NotFound from './pages/shared/NotFound'
 import Unauthorized from './pages/shared/Unauthorized'
+import Calendar from './pages/shared/Calendar'
+import AttendanceHistory from './pages/shared/AttendanceHistory'
+import EmployeeDetails from './pages/shared/EmployeeDetails'
+import Documents from './pages/shared/Documents'
 
 // Route Guards
 import ProtectedRoute from './components/auth/ProtectedRoute'
@@ -163,7 +167,10 @@ function App() {
               <RoleBasedRoute allowedRoles={['ADMIN_HR']}>
                 <Routes>
                   <Route path="dashboard" element={<HRDashboard />} />
+                  <Route path="calendar" element={<Calendar />} />
+                  <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="employees" element={<Employees />} />
+                  <Route path="employees/:id" element={<EmployeeDetails />} />
                   <Route path="tasks" element={<AdminTasks />} />
                   <Route path="performance" element={<HRPerformance />} />
                   <Route path="skill-analysis" element={<SkillAnalysis />} />
@@ -187,10 +194,13 @@ function App() {
               <RoleBasedRoute allowedRoles={['MANAGER']}>
                 <Routes>
                   <Route path="dashboard" element={<ManagerDashboard />} />
+                  <Route path="calendar" element={<Calendar />} />
+                  <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="performance" element={<ManagerPerformance />} />
                   <Route path="profile" element={<Profile />} />
                   <Route path="settings" element={<AccountSettings />} />
                   <Route path="employees" element={<ManagerTeam />} />
+                  <Route path="employees/:id" element={<EmployeeDetails />} />
                   <Route path="tasks" element={<ManagerTasks />} />
                   <Route path="leaves" element={<Leaves />} />
                 </Routes>
@@ -211,12 +221,15 @@ function App() {
                 <RoleBasedRoute allowedRoles={['EMPLOYEE']}>
                   <Routes>
                     <Route path="dashboard" element={<EmployeeDashboard />} />
+                    <Route path="calendar" element={<Calendar />} />
+                    <Route path="attendance-history" element={<AttendanceHistory />} />
                     <Route path="performance" element={<EmployeePerformance />} />
                     <Route path="profile" element={<Profile />} />
                     <Route path="settings" element={<AccountSettings />} />
                     <Route path="tasks" element={<Tasks />} />
                     <Route path="leaves" element={<MyLeaves />} />
                     <Route path="payslip" element={<Payslip />} />
+                    <Route path="documents" element={<Documents />} />
                   </Routes>
                 </RoleBasedRoute>
               )

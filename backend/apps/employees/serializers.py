@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Employee, Department, EmployeeDocument
+from .models import Employee, Department, EmployeeDocument, OnboardingItem
 from apps.authentication.serializers import UserSerializer
 from apps.authentication.models import User
 from django.db import transaction
@@ -119,6 +119,9 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
         
         # Create employee
         employee = Employee.objects.create(user=user, **validated_data)
+        OnboardingItem.objects.bulk_create([OnboardingItem(employee=employee, title=title) for title in (
+            'Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding',
+        )])
         return employee
 
 
@@ -160,12 +163,13 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
     employee_name = serializers.SerializerMethodField()
     uploaded_by_name = serializers.SerializerMethodField()
     document_url = serializers.SerializerMethodField()
+    filename = serializers.SerializerMethodField()
 
     class Meta:
         model = EmployeeDocument
         fields = [
-            'id', 'employee', 'employee_name', 'document_type', 'title', 'document_file',
-            'document_url', 'description', 'issue_date', 'expiry_date', 'uploaded_by',
+            'id', 'employee', 'employee_name', 'document_type', 'title',
+            'document_url', 'filename', 'description', 'issue_date', 'expiry_date', 'uploaded_by',
             'uploaded_by_name', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'employee_name', 'uploaded_by_name', 'document_url']
@@ -177,15 +181,16 @@ class EmployeeDocumentSerializer(serializers.ModelSerializer):
         return obj.uploaded_by.get_full_name() if obj.uploaded_by else None
 
     def get_document_url(self, obj):
-        if not obj.document_file:
-            return None
-        request = self.context.get('request')
-        url = obj.document_file.url
-        return request.build_absolute_uri(url) if request else url
+        return None
+
+    def get_filename(self, obj):
+        return obj.document_file.name.rsplit('/', 1)[-1] if obj.document_file else ''
+
 
 
 class EmployeeDocumentCreateSerializer(serializers.ModelSerializer):
     """Employee document create/update serializer"""
+    document_file = serializers.FileField(use_url=False)
 
     class Meta:
         model = EmployeeDocument

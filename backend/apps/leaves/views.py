@@ -90,10 +90,16 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             total_days = LeaveType.objects.filter(is_active=True).aggregate(total=Sum('days_allowed_per_year'))['total'] or 0
             remaining_days = total_days - used_days
             
+            per_type = []
+            for leave_type in LeaveType.objects.filter(is_active=True):
+                requests = LeaveRequest.objects.filter(employee=employee, leave_type=leave_type, start_date__year=timezone.localdate().year)
+                used = requests.filter(status='APPROVED').aggregate(total=Sum('days_requested'))['total'] or 0
+                pending = requests.filter(status='PENDING').aggregate(total=Sum('days_requested'))['total'] or 0
+                per_type.append({'id': leave_type.id, 'name': leave_type.name, 'allowance': leave_type.days_allowed_per_year,
+                                 'used': used, 'pending': pending, 'remaining': leave_type.days_allowed_per_year - used})
             return Response({
-                'total': total_days,
-                'used': used_days,
-                'remaining': remaining_days
+                'total': total_days, 'used': used_days, 'remaining': remaining_days,
+                'pending': sum(item['pending'] for item in per_type), 'types': per_type,
             })
         except Employee.DoesNotExist:
             return Response({

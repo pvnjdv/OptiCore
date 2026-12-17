@@ -64,6 +64,12 @@ class AuthViewSet(viewsets.GenericViewSet):
         """Get current user profile"""
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
+
+    @action(detail=False, methods=['post'])
+    def revoke_sessions(self, request):
+        from django.db.models import F
+        User.objects.filter(pk=request.user.pk).update(session_version=F('session_version') + 1)
+        return Response({'detail': 'All sessions have been signed out.'})
     
     @action(detail=False, methods=['put'])
     def update_profile(self, request):

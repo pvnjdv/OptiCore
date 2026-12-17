@@ -24,6 +24,8 @@ class AdminJWTAuthentication(JWTAuthentication):
         user = super().get_user(validated_token)
         if not user.can_login:
             raise AuthenticationFailed('Account is inactive.')
+        if validated_token.get('session_version', 0) != user.session_version:
+            raise AuthenticationFailed('Session has been revoked.')
         if user.email.lower() == settings.ADMIN_EMAIL:
             fingerprint = credential_fingerprint()
             if not fingerprint or user.role != 'ADMIN_HR' or not constant_time_compare(validated_token.get('admin_credentials', ''), fingerprint):
@@ -40,6 +42,7 @@ def password_fingerprint(user):
 def issue_tokens(user):
     from rest_framework_simplejwt.tokens import RefreshToken
     refresh = RefreshToken.for_user(user)
+    refresh['session_version'] = user.session_version
     if user.email.lower() == settings.ADMIN_EMAIL:
         refresh['admin_credentials'] = credential_fingerprint()
     else:

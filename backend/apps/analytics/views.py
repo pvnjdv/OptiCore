@@ -56,7 +56,7 @@ def generate_custom_report(request):
     start_date = request.data.get('start_date')
     end_date = request.data.get('end_date')
 
-    if report_type not in ['employees', 'attendance']:
+    if report_type not in ['employees', 'attendance', 'leaves', 'tasks', 'performance']:
         return Response({'error': 'Unsupported report type'}, status=status.HTTP_400_BAD_REQUEST)
 
     if file_format not in ['csv', 'excel']:
@@ -72,6 +72,9 @@ def generate_custom_report(request):
             parsed_end = datetime.fromisoformat(end_date).date()
     except ValueError:
         return Response({'error': 'Invalid date format. Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if parsed_start and parsed_end and parsed_end < parsed_start:
+        return Response({'error': 'End date must be on or after start date.'}, status=status.HTTP_400_BAD_REQUEST)
 
     buffer = generate_report_bytes(report_type, file_format, user, permissions, parsed_start, parsed_end)
 

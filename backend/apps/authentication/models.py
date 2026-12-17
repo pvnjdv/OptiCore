@@ -47,6 +47,7 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='EMPLOYEE')
     phone = models.CharField(max_length=15, blank=True, null=True)
     must_change_password = models.BooleanField(default=False)
+    session_version = models.PositiveIntegerField(default=0)
     is_verified = models.BooleanField(default=False)
     is_approved = models.BooleanField(default=False)
     approval_status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')

@@ -1,3 +1,4 @@
+import NeedsAttention from '../../components/dashboard/NeedsAttention';
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import {
@@ -302,6 +303,7 @@ const HRDashboard = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <NeedsAttention role="ADMIN_HR" />
         {dashboardError && <div className="alert alert-error" role="alert">{dashboardError}</div>}
         {/* Header */}
         <div className="mb-8">
@@ -313,6 +315,7 @@ const HRDashboard = () => {
               </p>
             </div>
             <div className="flex items-center space-x-3">
+              <button className="btn btn-secondary" onClick={() => navigate('/hr/attendance-history')}>Attendance history & corrections</button>
               <QuickActionButton
                 icon={PlusIcon}
                 label="Add Employee"

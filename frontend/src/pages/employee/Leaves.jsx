@@ -206,6 +206,7 @@ const MyLeaves = () => {
             </div>
           </div>
         </div>
+        <div className="card mb-6"><div className="card-header">Leave balance by type</div><div className="card-body table-responsive"><table className="table"><thead><tr><th>Type</th><th>Allowance</th><th>Used</th><th>Pending</th><th>Remaining</th></tr></thead><tbody>{(leaveBalance.types || []).map(type => <tr key={type.id}><td>{type.name}</td><td>{type.allowance}</td><td>{type.used}</td><td>{type.pending}</td><td>{type.remaining}</td></tr>)}</tbody></table><small>Pending requests have not yet been deducted from the remaining balance.</small></div></div>
         <div className="card">
           <div className="card-header">Leave History</div>
           <div className="card-body">

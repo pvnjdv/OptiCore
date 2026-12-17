@@ -17,10 +17,11 @@ from django.core.management import call_command
 from django.utils import timezone
 from django.db import transaction
 from apps.authentication.models import User
-from apps.employees.models import Department, Employee
+from apps.employees.models import Department, Employee, OnboardingItem
 from apps.leaves.models import LeaveType, LeaveRequest
-from apps.projects.models import Project, ProjectMember, Task
-from apps.attendance.models import AttendanceRecord
+from apps.projects.models import Project, ProjectMember, Task, TaskActivity
+from apps.attendance.models import AttendanceRecord, AttendanceCorrection
+from apps.holidays.models import Holiday
 from apps.performance.models import Goal, Review
 from apps.payroll.models import SalaryStructure, PayrollRun, Payslip
 from apps.notifications.models import Notification
@@ -128,6 +129,8 @@ def main():
         leave_statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']
         goal_statuses = ['OPEN', 'IN_PROGRESS', 'IN_PROGRESS', 'ACHIEVED']
         for index, employee in enumerate(employees):
+            for title in ('Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding'):
+                OnboardingItem.objects.get_or_create(employee=employee, title=title)
             if index % 2 == 0:
                 leave_status = leave_statuses[(index // 2) % 4]
                 start_date = today + timezone.timedelta(days=10 + index)
@@ -155,6 +158,17 @@ def main():
             SalaryStructure.objects.get_or_create(employee=employee.user, defaults={
                 'basic': employee.salary, 'annual_ctc': Decimal(str(employee.salary)) * 12,
             })
+        for offset, name in [(20, 'Demo company holiday'), (60, 'Demo team day')]:
+            Holiday.objects.get_or_create(date=today + timezone.timedelta(days=offset), country='', defaults={'name': name})
+        correction_date = today - timezone.timedelta(days=2)
+        correction_start = timezone.make_aware(timezone.datetime.combine(correction_date, timezone.datetime.min.time())) + timezone.timedelta(hours=9)
+        for employee in employees[::10]:
+            AttendanceCorrection.objects.get_or_create(employee=employee, date=correction_date,
+                reason='Demo correction request', defaults={'proposed_clock_in': correction_start,
+                    'proposed_clock_out': correction_start + timezone.timedelta(hours=8)})
+        for task in Task.objects.filter(assigned_to__in=employees).order_by('id')[:8]:
+            TaskActivity.objects.get_or_create(task=task, author=task.assigned_to.user, kind='COMMENT',
+                message='Demo update: work is progressing.')
         for manager in managers.values():
             Notification.objects.get_or_create(recipient=manager.user, title='Demo team update', defaults={
                 'message': 'Your demo team and projects are ready.', 'notification_type': 'INFO',

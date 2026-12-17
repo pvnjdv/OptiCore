@@ -10,6 +10,7 @@ import {
   CurrencyDollarIcon,
   ClipboardDocumentListIcon,
   BeakerIcon,
+  CalendarDaysIcon,
   Cog6ToothIcon,
   ChevronDoubleLeftIcon,
   ChevronDoubleRightIcon
@@ -30,6 +31,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
         { path: '/hr/tasks', label: 'Tasks', icon: ClipboardDocumentListIcon },
         { path: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
         { path: '/hr/leaves', label: 'Leave Requests', icon: DocumentTextIcon },
+        { path: '/hr/calendar', label: 'Calendar', icon: CalendarDaysIcon },
         { path: '/hr/payroll', label: 'Payroll', icon: CurrencyDollarIcon },
         { path: '/hr/reports', label: 'Reports', icon: ClipboardDocumentListIcon },
       ];
@@ -40,6 +42,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
         { path: '/manager/employees', label: 'My Team', icon: UsersIcon },
         { path: '/manager/tasks', label: 'Projects & Tasks', icon: ClipboardDocumentListIcon },
         { path: '/manager/leaves', label: 'Leave Approvals', icon: CheckCircleIcon },
+        { path: '/manager/calendar', label: 'Calendar', icon: CalendarDaysIcon },
       ];
     } else {
       return [
@@ -47,6 +50,8 @@ const Sidebar = ({ collapsed, onToggle }) => {
         { path: '/employee/performance', label: 'Performance', icon: BeakerIcon },
         { path: '/employee/tasks', label: 'Tasks', icon: ClipboardDocumentListIcon },
         { path: '/employee/leaves', label: 'My Leaves', icon: DocumentTextIcon },
+        { path: '/employee/documents', label: 'My Documents', icon: DocumentTextIcon },
+        { path: '/employee/calendar', label: 'Calendar', icon: CalendarDaysIcon },
         { path: '/employee/payslip', label: 'Payslip', icon: CurrencyDollarIcon },
       ];
     }

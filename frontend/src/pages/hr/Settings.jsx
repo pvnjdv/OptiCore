@@ -1,3 +1,4 @@
+import SessionSettings from '../../components/auth/SessionSettings';
 import React, { useContext, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { BrandingContext } from '../../components/layout/Layout';
@@ -80,6 +81,7 @@ const Settings = () => {
         </form>
       </div>
       <AttendanceSettingsPanel />
+      <SessionSettings />
       <div className="page-content branding-settings mt-6"><h2>Leave settings</h2><p>Manage leave types and yearly allowances from the leave requests page.</p><Link className="btn btn-secondary" to="/hr/leaves">Open leave requests</Link></div>
     </>
   );

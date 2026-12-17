@@ -5,6 +5,9 @@ import toast from 'react-hot-toast';
 const REPORT_TYPES = [
   { value: 'employees', label: 'Employees' },
   { value: 'attendance', label: 'Attendance' },
+  { value: 'leaves', label: 'Leave requests' },
+  { value: 'tasks', label: 'Tasks' },
+  { value: 'performance', label: 'Performance reviews' },
 ];
 
 const FILE_FORMATS = [
@@ -99,7 +102,7 @@ const CustomReports = ({ embedded = false }) => {
                 ))}
               </select>
             </div>
-            {form.report_type === 'attendance' && (
+            {form.report_type !== 'employees' && (
               <>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>

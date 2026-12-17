@@ -81,3 +81,24 @@ class Task(models.Model):
     
     def __str__(self):
         return f"{self.title} - {self.assigned_to.user.get_full_name()}"
+
+class TaskActivity(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='activity')
+    author = models.ForeignKey('authentication.User', on_delete=models.SET_NULL, null=True)
+    kind = models.CharField(max_length=10, choices=[('COMMENT', 'Comment'), ('STATUS', 'Status')])
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+
+from .storage import PrivateTaskStorage
+
+
+class TaskAttachment(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='attachments')
+    file = models.FileField(storage=PrivateTaskStorage(), upload_to='%Y/%m/')
+    filename = models.CharField(max_length=255)
+    uploaded_by = models.ForeignKey('authentication.User', on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)

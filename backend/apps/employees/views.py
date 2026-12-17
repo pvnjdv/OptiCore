@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.parsers import MultiPartParser, FormParser
-from .models import Employee, Department, EmployeeDocument
+from .models import Employee, Department, EmployeeDocument, OnboardingItem
 from .serializers import (
     EmployeeSerializer, 
     EmployeeCreateSerializer,
@@ -61,7 +61,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     
     def get_permissions(self):
         """Set permissions based on action"""
-        if self.action in ['create', 'destroy', 'terminate']:
+        if self.action in ['create', 'destroy', 'terminate', 'reset_password']:
             permission_classes = [IsHROrAdmin]
         elif self.action in ['update', 'partial_update']:
             permission_classes = [IsHROrAdmin]
@@ -91,6 +91,48 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
         except Employee.DoesNotExist:
             return Response({'error': 'Employee profile not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    @action(detail=True, methods=['post'])
+    def reset_password(self, request, pk=None):
+        from django.conf import settings
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        employee = self.get_object()
+        if employee.user.email.lower() == settings.ADMIN_EMAIL.lower():
+            return Response({'detail': 'The configured admin password is managed in the environment.'}, status=status.HTTP_400_BAD_REQUEST)
+        password = request.data.get('temporary_password')
+        if not isinstance(password, str) or not password:
+            return Response({'detail': 'A temporary password is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            validate_password(password, employee.user)
+        except DjangoValidationError as exc:
+            return Response({'detail': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        employee.user.set_password(password)
+        employee.user.must_change_password = True
+        employee.user.save(update_fields=['password', 'must_change_password'])
+        return Response({'detail': 'Temporary password set. The employee must change it at login.'})
+
+    @action(detail=True, methods=['get', 'post'])
+    def onboarding(self, request, pk=None):
+        employee = self.get_object()
+        if request.method == 'POST':
+            if not (request.user.role == 'ADMIN_HR' or request.user.is_superuser):
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied('Only HR can update onboarding.')
+            if request.data.get('initialize') is True:
+                for title in ('Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding'):
+                    OnboardingItem.objects.get_or_create(employee=employee, title=title)
+            else:
+                item = employee.onboarding_items.filter(pk=request.data.get('id')).first()
+                completed = request.data.get('completed')
+                if not item or not isinstance(completed, bool):
+                    return Response({'detail': 'A checklist item and completion state are required.'}, status=status.HTTP_400_BAD_REQUEST)
+                item.completed = completed
+                item.updated_by = request.user
+                item.save()
+        return Response([{'id': item.id, 'title': item.title, 'completed': item.completed,
+                          'updated_at': item.updated_at, 'updated_by': item.updated_by.get_full_name() if item.updated_by else None}
+                         for item in employee.onboarding_items.select_related('updated_by')])
     
     @action(detail=False, methods=['put', 'patch'])
     def update_profile(self, request):
@@ -287,3 +329,14 @@ class EmployeeDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(uploaded_by=self.request.user)
+
+    @action(detail=True, methods=['get'])
+    def download(self, request, pk=None):
+        from django.http import FileResponse, Http404
+        document = self.get_object()
+        if not document.document_file:
+            raise Http404
+        try:
+            return FileResponse(document.document_file.open('rb'), as_attachment=True, filename=document.document_file.name.rsplit('/', 1)[-1])
+        except FileNotFoundError:
+            raise Http404
