@@ -285,6 +285,7 @@
   margin-left: 280px;
   margin-top: 70px;
   padding: 2rem;
+  padding-top: 0.75rem;
   min-height: calc(100vh - 70px);
   background: #f8f9fa;
 }
@@ -330,7 +331,7 @@
   .header-right { gap: 0.35rem; }
   .user-info-header { display: none; }
   .header-left .logo { font-size: 1.2rem; }
-  .main-content { margin-left: 230px; padding: 1rem; }
+  .main-content { margin-left: 230px; padding: 0.75rem 1rem 1rem; }
   .sidebar-collapsed .main-content { margin-left: 64px; }
 }
 

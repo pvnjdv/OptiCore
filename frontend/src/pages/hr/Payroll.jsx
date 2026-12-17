@@ -378,7 +378,7 @@ const Payroll = () => {
   };
 
   return (
-    <div className="p-6">
+    <div>
       <div className="page-header admin-page-actions">
         <h1 className="page-title">Payroll</h1>
         <div className="flex flex-wrap gap-3">
