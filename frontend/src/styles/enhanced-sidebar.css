@@ -76,3 +76,6 @@
   .layout .sidebar { width: 230px; transform: none; }
   .layout.sidebar-collapsed .sidebar { width: 64px; }
 }
+.sidebar .sidebar-assist { flex: 0 0 auto; margin: .25rem .75rem 0; min-width: 0; }
+.sidebar-assist .nav-label { overflow: hidden; text-overflow: ellipsis; }
+.sidebar-collapsed .sidebar .sidebar-assist { margin: .25rem .4rem 0; }

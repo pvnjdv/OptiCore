@@ -68,7 +68,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
   };
 
   const prefix = user?.role === 'ADMIN_HR' ? '/hr' : user?.role === 'MANAGER' ? '/manager' : '/employee';
-  const menuItems = [...getMenuItems(), { path: `${prefix}/assist`, label: agentName, icon: ChatBubbleLeftRightIcon }, ...(user?.role !== 'EMPLOYEE' ? [{ path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon }] : [])];
+  const menuItems = [...getMenuItems(), ...(user?.role !== 'EMPLOYEE' ? [{ path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon }] : [])];
 
   const isActive = (path) => {
     return location.pathname === path || location.pathname.startsWith(path + '/');
@@ -93,6 +93,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
           })}
         </ul>
       </nav>
+      <div className={`sidebar-assist nav-item ${isActive(`${prefix}/assist`) ? 'active' : ''}`}><Link to={`${prefix}/assist`} className="nav-link" title={collapsed ? agentName : undefined} aria-label={agentName}><span className="nav-icon"><ChatBubbleLeftRightIcon className="w-5 h-5" /></span><span className="nav-label">{agentName}</span></Link></div>
       <div className="sidebar-footer">
         {user && (
           <div className={`nav-item ${isActive(user.role === 'ADMIN_HR' ? '/hr/settings' : user.role === 'MANAGER' ? '/manager/settings' : '/employee/settings') ? 'active' : ''}`}>
