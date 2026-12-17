@@ -24,7 +24,10 @@ def message_data(item):
 @permission_classes([IsAuthenticated])
 def conversations(request):
     if request.method == 'POST':
-        item = Conversation.objects.create(user=request.user)
+        title = request.data.get('title', 'New chat')
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 120:
+            return Response({'detail': 'Enter a title of up to 120 characters.'}, status=400)
+        item = Conversation.objects.create(user=request.user, title=title.strip())
         return Response(conversation_data(item), status=201)
     return Response([conversation_data(item) for item in Conversation.objects.filter(user=request.user)])
 

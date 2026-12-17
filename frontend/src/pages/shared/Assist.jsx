@@ -4,6 +4,25 @@ import { ArrowUpIcon, ChatBubbleLeftRightIcon, ClockIcon, EllipsisHorizontalIcon
 import api from '../../services/api';
 import './Assist.css';
 
+function AssistantResponse({ text, animate, onProgress }) {
+  const [visible, setVisible] = useState(() => animate ? 0 : text.length);
+  useEffect(() => {
+    if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setVisible(text.length);
+      return undefined;
+    }
+    let position = 0;
+    const timer = window.setInterval(() => {
+      position = Math.min(text.length, position + 4);
+      setVisible(position);
+      onProgress();
+      if (position === text.length) window.clearInterval(timer);
+    }, 20);
+    return () => window.clearInterval(timer);
+  }, [text, animate, onProgress]);
+  return <p aria-label={text}><span aria-hidden="true">{text.slice(0, visible)}</span></p>;
+}
+
 export default function Assist() {
   const [params] = useSearchParams();
   const [agent, setAgent] = useState(null);
@@ -20,6 +39,10 @@ export default function Assist() {
   const conversation = useRef(null);
   const input = useRef(null);
   const historyMenu = useRef(null);
+  const followResponse = React.useCallback(() => {
+    const area = conversation.current;
+    if (area && area.scrollHeight - area.scrollTop - area.clientHeight < 160) area.scrollTop = area.scrollHeight;
+  }, []);
 
   useEffect(() => { if (conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight; }, [messages, busy]);
   useEffect(() => {
@@ -62,11 +85,11 @@ export default function Assist() {
     try {
       let id = activeId;
       if (!id) {
-        const chat = await api.post('/ai/conversations/');
+        const chat = await api.post('/ai/conversations/', { title: message.replace(/\s+/g, ' ').slice(0, 120) });
         id = chat.id; setActiveId(id); setChats(current => [chat, ...current]);
       }
       const result = await api.post('/ai/chat/', { message, conversation_id: id }, { timeout: 60000 });
-      setMessages(current => [...current, result]);
+      setMessages(current => [...current, { ...result, animate: true }]);
       setChats(current => [result.conversation, ...current.filter(chat => chat.id !== id)]);
     } catch (err) {
       setQuery(message); setError(err.response?.data?.detail || 'Could not get a response. Your message is ready to retry.');
@@ -115,7 +138,7 @@ export default function Assist() {
     </header>
     <div className="assist-conversation" ref={conversation} role="log" aria-live="polite">
       {!messages.length && !busy && !loading && <div className="assist-welcome"><ChatBubbleLeftRightIcon /><h2>How can I help?</h2><p>Ask a question or explore your workspace.</p><div className="assist-suggestions">{['Summarize my tasks', 'Show pending leave', 'Attendance today', 'Draft a workspace report', 'Whose agent are you?'].map(text => <button type="button" key={text} onClick={() => { setQuery(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
-      <div className="assist-messages">{messages.map(m => <React.Fragment key={m.id}><div className="assist-message-user"><div>{m.message}</div></div><article className="assist-message-agent"><strong>{agent?.name || 'OptiCore Assist'}</strong><p>{m.response}</p><div className="assist-sources">{m.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div></article></React.Fragment>)}{busy && <><div className="assist-message-user"><div>{pending}</div></div><p className="assist-thinking" role="status">Thinking…</p></>}</div>
+      <div className="assist-messages">{messages.map(m => <React.Fragment key={m.id}><div className="assist-message-user"><div>{m.message}</div></div><article className="assist-message-agent"><strong>{agent?.name || 'OptiCore Assist'}</strong><AssistantResponse text={m.response} animate={m.animate} onProgress={followResponse} /><div className="assist-sources">{m.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div></article></React.Fragment>)}{busy && <><div className="assist-message-user"><div>{pending}</div></div><p className="assist-thinking" role="status">Thinking…</p></>}</div>
     </div>
     <div className="assist-compose-wrap">{error && <p className="assist-error" role="alert">{error}</p>}<form className="assist-compose" onSubmit={send}><label className="sr-only" htmlFor="assist-question">Message your assistant</label><textarea ref={input} id="assist-question" required maxLength={2000} rows={2} placeholder={`Message ${agent?.name || 'OptiCore Assist'}…`} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} /><button type="submit" className="assist-send" disabled={busy || loading || !query.trim()} aria-label="Send message"><ArrowUpIcon /></button></form></div>
   </section>;

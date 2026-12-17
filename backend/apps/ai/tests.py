@@ -76,6 +76,17 @@ class AssistantTests(TestCase):
         self.client.force_authenticate(self.worker.user)
         self.assertEqual(self.client.delete(url).status_code, 204)
 
+    def test_first_message_title_is_kept_after_reply_and_rename(self):
+        self.client.force_authenticate(self.worker.user)
+        chat = self.client.post('/api/v1/ai/conversations/', {'title': 'First question'}, format='json').data
+        self.assertEqual(chat['title'], 'First question')
+        url = f"/api/v1/ai/conversations/{chat['id']}/"
+        self.client.patch(url, {'title': 'My chosen title'}, format='json')
+        with patch.object(AIService, 'generate_reply', return_value={'response': 'Hello', 'sources': []}):
+            response = self.client.post('/api/v1/ai/chat/', {'conversation_id': chat['id'], 'message': 'First question'}, format='json')
+        self.assertEqual(response.data['conversation']['title'], 'My chosen title')
+        self.assertEqual(self.client.get(url).data['title'], 'My chosen title')
+
     @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'GEMINI_MODEL': 'test-model'})
     @patch('google.genai.Client')
     def test_gemini_receives_only_scoped_summary_and_history(self, client):

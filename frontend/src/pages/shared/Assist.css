@@ -29,6 +29,7 @@
 .assist-steps ol { padding-left: 1.25rem; list-style: decimal; }
 .assist-send:disabled { opacity: .45; cursor: not-allowed; }
 .layout .main-content .assist-compose textarea { resize: none; }
+.layout .main-content .assist-compose textarea:focus { outline: none; border-color: transparent; box-shadow: none; }
 .assist-header { position: relative; z-index: 3; }
 .assist-header-actions { display: flex; align-items: center; gap: .5rem; }
 .assist-action { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid var(--theme-border); border-radius: 8px; padding: .55rem .75rem; background: var(--theme-surface); color: var(--theme-text); font-size: .85rem; white-space: nowrap; }
