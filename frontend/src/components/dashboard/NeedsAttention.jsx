@@ -20,8 +20,8 @@ export default function NeedsAttention({ role }) {
     load(); const timer = setInterval(load, 30000);
     return () => { active = false; clearInterval(timer); };
   }, []);
-  return <section className="card p-4 my-6"><h2 className="text-lg font-semibold mb-3">Needs attention</h2>
-    {error ? <p>Could not load action items.</p> : !counts ? <p>Loading action items…</p> : <div className="flex flex-wrap gap-4">
+  return <section className="overview-panel overview-attention"><h2 className="overview-section-title">Needs attention</h2>
+    {error ? <p>Could not load action items.</p> : !counts ? <p>Loading action items…</p> : <div className="overview-attention-links">
       <Link to={`${base}/leaves`}>{counts.leaves} pending leave requests</Link><Link to={`${base}/tasks`}>{counts.overdue} overdue tasks</Link><Link to={`${base}/attendance-history`}>{counts.corrections} attendance corrections</Link><Link to={`${base}/performance`}>{counts.reviews} {role === 'ADMIN_HR' ? 'submitted' : 'draft'} reviews</Link>
     </div>}</section>;
 }

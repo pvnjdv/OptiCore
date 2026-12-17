@@ -61,7 +61,22 @@ class ReportTests(TestCase):
         admin = User.objects.create_user(email='admin@example.com', password='password', role='ADMIN_HR')
         client = APIClient()
         client.force_authenticate(user=admin)
-        self.assertEqual(client.get('/api/v1/analytics/dashboard/').data['employee_stats']['total_employees'], 0)
+        initial = client.get('/api/v1/analytics/dashboard/').data
+        self.assertEqual(initial['employee_stats']['total_employees'], 0)
+        self.assertEqual(len(initial['attendance_trends']), 30)
+        self.assertEqual(initial['attendance_trends'][-1]['date'], timezone.localdate().isoformat())
         user = User.objects.create_user(email='new@example.com', password='password')
         Employee.objects.create(user=user, employee_id='EMP02', position='Engineer', hire_date=timezone.localdate(), salary=1000)
         self.assertEqual(client.get('/api/v1/analytics/dashboard/').data['employee_stats']['total_employees'], 1)
+
+    def test_employee_can_clock_in_and_out_from_dashboard(self):
+        user = User.objects.create_user(email='clock@example.com', password='password', role='EMPLOYEE')
+        employee = Employee.objects.create(user=user, employee_id='CLOCK01', position='Engineer', hire_date=timezone.localdate(), salary=1000)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        self.assertEqual(client.post('/api/v1/clock-in/', {}, format='json').status_code, 200)
+        self.assertTrue(client.get('/api/v1/current-status/').data['data']['is_clocked_in'])
+        self.assertEqual(client.post('/api/v1/clock-out/', {}, format='json').status_code, 200)
+        record = AttendanceRecord.objects.get(employee=employee, date=timezone.localdate())
+        self.assertIsNotNone(record.clock_out_time)
+        self.assertFalse(client.get('/api/v1/current-status/').data['data']['is_clocked_in'])

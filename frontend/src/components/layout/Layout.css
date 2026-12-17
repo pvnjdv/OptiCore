@@ -7,17 +7,16 @@
 
 /* Header Styles */
 .header {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  background: #ffffff;
   color: #1f2937;
   padding: 1rem 2rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: none;
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1000;
   height: 70px;
-  backdrop-filter: blur(10px);
   border-bottom: 1px solid #e5e7eb;
 }
 
@@ -31,11 +30,8 @@
 
 .header-left .logo {
   font-size: 1.75rem;
-  font-weight: 800;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-weight: 700;
+  color: #233346;
   margin: 0;
   letter-spacing: -0.025em;
 }
@@ -65,7 +61,6 @@
 .notification-btn:hover {
   background: #f3f4f6;
   color: #374151;
-  transform: scale(1.05);
 }
 
 .notification-badge {
@@ -142,7 +137,7 @@
 .user-avatar-circle {
   width: 2.5rem;
   height: 2.5rem;
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: #526a80;
   color: white;
   border-radius: 50%;
   display: flex;
@@ -151,7 +146,7 @@
   font-weight: 600;
   font-size: 0.875rem;
   letter-spacing: 0.025em;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+  box-shadow: none;
 }
 
 .user-info-header {

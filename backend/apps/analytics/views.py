@@ -159,8 +159,8 @@ def get_employee_stats(user, permissions):
 
 def get_attendance_trends(user, permissions):
     """Get attendance trends for the last 30 days"""
-    end_date = datetime.now().date()
-    start_date = end_date - timedelta(days=30)
+    end_date = timezone.localdate()
+    start_date = end_date - timedelta(days=29)
 
     base_queryset = AttendanceRecord.objects.filter(date__range=[start_date, end_date])
 

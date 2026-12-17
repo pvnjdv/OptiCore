@@ -1,3 +1,4 @@
+import { PerformanceOverview } from '../../components/analytics/Overview';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -28,10 +29,10 @@ export default function HRPerformance() {
       setOpen(false); setForm(emptyGoal); toast.success('Goal assigned.'); await load();
     } catch { toast.error('Could not assign the goal.'); }
   };
-  return <div><div className="page-header"><h1 className="page-title">Performance</h1><button className="btn btn-primary" onClick={() => setOpen(true)}>Assign goal</button></div>
+  return <div className="overview-page"><div className="page-header"><div><h1 className="page-title">Performance</h1><p className="overview-subtitle">Goals and reviews across the organization.</p></div><button className="btn btn-primary" onClick={() => setOpen(true)}>Assign goal</button></div>
     <div className="page-content">{error ? <p role="alert">{error}</p> : loading ? <p>Loading performance data…</p> : <>
-      <h2 className="text-lg font-semibold mb-4">Employee goals</h2>{goals.length ? <div className="department-grid">{goals.map(goal => <article className="department-tile" key={goal.id}><h3>{goal.title}</h3><p>{goal.owner_name}</p><small>Progress: {goal.progress_value}{goal.target_value ? ` / ${goal.target_value}` : ''} {goal.unit}</small></article>)}</div> : <p>No goals assigned.</p>}
-      <h2 className="text-lg font-semibold mt-8 mb-4">Reviews</h2>{reviews.length ? <div className="department-grid">{reviews.map(review => <article className="department-tile" key={review.id}><h3>{review.employee_name}</h3><p>{review.summary || 'No summary provided.'}</p><small>{review.status} · {review.period_start} – {review.period_end}</small></article>)}</div> : <p>No reviews available.</p>}
+      <PerformanceOverview goals={goals} reviews={reviews} /><h2 className="overview-section-title">Employee goals</h2>{goals.length ? <div className="overview-goal-list">{goals.map(goal => <article className="department-tile" key={goal.id}><h3>{goal.title}</h3><p>{goal.owner_name}</p><small>Progress: {goal.progress_value}{goal.target_value ? ` / ${goal.target_value}` : ''} {goal.unit}</small></article>)}</div> : <p>No goals assigned.</p>}
+      <h2 className="overview-section-title">Reviews</h2>{reviews.length ? <div className="overview-goal-list">{reviews.map(review => <article className="department-tile" key={review.id}><h3>{review.employee_name}</h3><p>{review.summary || 'No summary provided.'}</p><small>{review.status} · {review.period_start} – {review.period_end}</small></article>)}</div> : <p>No reviews available.</p>}
     </>}</div>
     {open && <div className="modal-overlay"><div className="modal-content" role="dialog" aria-modal="true" aria-label="Assign goal"><div className="modal-header"><h2>Assign goal</h2><button type="button" className="modal-close" onClick={() => setOpen(false)} aria-label="Close">×</button></div>
       <form onSubmit={save}><label className="form-label" htmlFor="goal-owner">Employee</label><select id="goal-owner" className="form-control" required value={form.owner} onChange={e => setForm({ ...form, owner: e.target.value })}><option value="">Select employee</option>{employees.map(person => <option key={person.id} value={person.user}>{person.user_details?.full_name}</option>)}</select>
