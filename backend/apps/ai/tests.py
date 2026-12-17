@@ -1,4 +1,6 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from unittest.mock import patch, MagicMock
+from .ai_service import AIService
 from django.utils import timezone
 from rest_framework.test import APIClient
 from apps.authentication.models import User
@@ -21,11 +23,16 @@ class AssistantTests(TestCase):
         Task.objects.create(title='Visible work', assigned_to=self.worker, created_by=self.manager, project=project)
         Task.objects.create(title='Private other work', assigned_to=self.outsider, created_by=self.manager, project=project)
 
+    def chat(self, message):
+        conversation = self.client.post('/api/v1/ai/conversations/').data
+        with patch.object(AIService, 'generate_reply', lambda service, query, user, history: service.answer(query, user)):
+            return self.client.post('/api/v1/ai/chat/', {'message': message, 'conversation_id': conversation['id']}, format='json')
+
     def test_personal_name_never_changes_owner(self):
         self.client.force_authenticate(self.worker.user)
         self.assertEqual(self.client.get('/api/v1/ai/settings/').data['name'], 'E1 Agent')
         self.assertEqual(self.client.patch('/api/v1/ai/settings/', {'name': 'My Helper'}).status_code, 200)
-        result = self.client.post('/api/v1/ai/chat/', {'message': 'Whose agent are you?'}).data
+        result = self.chat('Whose agent are you?').data
         self.assertIn('My Helper', result['response'])
         self.assertIn('E1', result['response'])
         self.client.force_authenticate(self.outsider.user)
@@ -37,7 +44,7 @@ class AssistantTests(TestCase):
     def test_scoped_tasks_and_playground(self):
         for user in [self.worker.user, self.manager.user]:
             self.client.force_authenticate(user)
-            result = self.client.post('/api/v1/ai/chat/', {'message': 'Show tasks'}).data
+            result = self.chat('Show tasks').data
             self.assertIn('Visible work', result['response'])
             self.assertNotIn('Private other work', result['response'])
         self.assertEqual(self.client.post('/api/v1/ai/playground/', {'tool': 'tasks'}).status_code, 200)
@@ -46,14 +53,49 @@ class AssistantTests(TestCase):
         self.assertEqual(self.client.get('/api/v1/ai/playground/').status_code, 403)
         self.assertEqual(self.client.post('/api/v1/ai/chat/', {'message': ['invalid']}, format='json').status_code, 400)
         self.client.force_authenticate(self.admin)
-        result = self.client.post('/api/v1/ai/chat/', {'message': 'Show tasks'}).data
+        result = self.chat('Show tasks').data
         self.assertIn('Private other work', result['response'])
 
     def test_draft_summary_keeps_sources_and_does_not_write_tasks(self):
         self.client.force_authenticate(self.admin)
-        result = self.client.post('/api/v1/ai/chat/', {'message': 'Draft a report'}).data
+        result = self.chat('Draft a report').data
         self.assertEqual(result['tool'], 'draft_report')
         self.assertIn('Draft workspace summary', result['response'])
         history = self.client.get('/api/v1/ai/history/').data
         self.assertEqual(history[0]['sources'], result['sources'])
         self.assertEqual(Task.objects.count(), 2)
+
+    def test_conversations_are_private_and_can_be_renamed_deleted(self):
+        self.client.force_authenticate(self.worker.user)
+        chat = self.client.post('/api/v1/ai/conversations/').data
+        url = f"/api/v1/ai/conversations/{chat['id']}/"
+        self.assertEqual(self.client.patch(url, {'title': 'Work'}, format='json').data['title'], 'Work')
+        self.client.force_authenticate(self.outsider.user)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.delete(url).status_code, 404)
+        self.client.force_authenticate(self.worker.user)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'GEMINI_MODEL': 'test-model'})
+    @patch('google.genai.Client')
+    def test_gemini_receives_only_scoped_summary_and_history(self, client):
+        client.return_value.models.generate_content.return_value.text = 'Generated answer'
+        self.client.force_authenticate(self.worker.user)
+        chat = self.client.post('/api/v1/ai/conversations/').data
+        payload = {'conversation_id': chat['id'], 'message': 'Show tasks'}
+        result = self.client.post('/api/v1/ai/chat/', payload, format='json')
+        self.assertEqual(result.data['response'], 'Generated answer')
+        prompt = client.return_value.models.generate_content.call_args.kwargs['contents']
+        self.assertIn('Visible work', prompt)
+        self.assertNotIn('Private other work', prompt)
+        self.client.post('/api/v1/ai/chat/', payload, format='json')
+        prompt = client.return_value.models.generate_content.call_args.kwargs['contents']
+        self.assertIn('Generated answer', prompt)
+
+    @patch.dict('os.environ', {'GEMINI_API_KEY': ''})
+    def test_missing_key_returns_error_without_saving_message(self):
+        self.client.force_authenticate(self.worker.user)
+        chat = self.client.post('/api/v1/ai/conversations/').data
+        result = self.client.post('/api/v1/ai/chat/', {'conversation_id': chat['id'], 'message': 'Hello'}, format='json')
+        self.assertEqual(result.status_code, 503)
+        self.assertEqual(ChatMessage.objects.count(), 0)

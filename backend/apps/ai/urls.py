@@ -6,6 +6,8 @@ app_name = 'ai'
 urlpatterns = [
     path('settings/', views.agent_settings),
     path('playground/', views.playground),
+    path('conversations/', views.conversations),
+    path('conversations/<int:pk>/', views.conversation_detail),
     path('chat/', views.chat_with_ai, name='chat'),
     path('history/', views.get_chat_history, name='history'),
     path('clear/', views.clear_chat_history, name='clear'),

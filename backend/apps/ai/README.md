@@ -1,9 +1,7 @@
 # Assistant
 
-The assistant and playground execute predefined read-only database operations. All data scopes are selected on the server from the authenticated user: admin organization records, manager direct reports and managed project tasks, or employee personal records. Display names are personal; identity answers always include the account name and employee ID when an employee profile exists.
+Each user has private conversations that can be created, renamed, and deleted. Existing chat messages are moved to a previous conversation by the migration. Admin and manager Playground continues to run read-only operations locally.
 
-With `USE_STUB=True`, answers are local and deterministic. No external service is called. The same operations work without a provider key in normal mode.
+Set `GEMINI_API_KEY` on the backend and optionally set `GEMINI_MODEL` (default `gemini-2.5-flash`) to a model available to your Google account. Apply migrations with `python manage.py migrate`. The key must never be placed in the frontend. A missing key or provider failure is shown as an error; it does not silently generate a local reply.
 
-Optional external question classification uses `AI_ENABLED=True`, `GEMINI_API_KEY` and `AI_MODEL` in the backend environment. Configure an available provider model ID. Only the question and the list of supported operations are sent; users should avoid putting sensitive personal information in questions. Database summaries are formatted locally, with source links. Provider failure falls back to local keyword routing. This is an initial read-only assistant; it does not autonomously modify records, make employment decisions, or run the old predictive models.
-
-Users can rename or reset their agent from Settings. Admin and manager Playground shows available operations, a result and the execution steps. Apply migrations before use: `python manage.py migrate`.
+Chat requests send the question, the assistant's owner identity and the last 10 exchanges to Google Gemini. For questions about workspace data, a read-only summary scoped to the authenticated user's role is also sent. This includes stub mode. Do not enter sensitive information unless your organization has approved this external processing. The assistant cannot modify records and should not be used to make employment decisions. Its answers can be inaccurate.

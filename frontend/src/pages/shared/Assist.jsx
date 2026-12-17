@@ -1,32 +1,122 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowUpIcon, ChatBubbleLeftRightIcon, ClockIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
-import { ArrowUpIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 import './Assist.css';
+
 export default function Assist() {
   const [params] = useSearchParams();
   const [agent, setAgent] = useState(null);
+  const [chats, setChats] = useState([]);
+  const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState(params.get('prompt') || '');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [menuId, setMenuId] = useState(null);
+  const [pending, setPending] = useState('');
   const conversation = useRef(null);
   const input = useRef(null);
-  const [pending, setPending] = useState('');
+  const historyMenu = useRef(null);
+
   useEffect(() => { if (conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight; }, [messages, busy]);
-  useEffect(() => { Promise.all([api.get('/ai/settings/'), api.get('/ai/history/')]).then(([a, m]) => { setAgent(a); setMessages(m); }).catch(() => setError('Could not load your assistant.')); }, []);
-  const send = async event => {
-    event.preventDefault(); const message = query.trim(); if (!message || busy) return;
-    setBusy(true); setPending(message); setQuery(''); setError('');
-    try { const result = await api.post('/ai/chat/', { message }); setMessages(current => [...current, result]); }
-    catch { setQuery(message); setError('Could not get a response. Your message is ready to retry.'); }
-    finally { setBusy(false); setPending(''); input.current?.focus(); }
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [settings, list] = await Promise.all([api.get('/ai/settings/'), api.get('/ai/conversations/')]);
+        if (!alive) return;
+        setAgent(settings); setChats(list);
+        if (list.length && !params.get('prompt')) {
+          const chat = await api.get(`/ai/conversations/${list[0].id}/`);
+          if (alive) { setActiveId(chat.id); setMessages(chat.messages); }
+        }
+      } catch { if (alive) setError('Could not load your assistant.'); }
+      finally { if (alive) setLoading(false); }
+    })();
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    const close = event => { if (historyMenu.current && !historyMenu.current.contains(event.target)) { setHistoryOpen(false); setMenuId(null); } };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+
+  const openChat = async id => {
+    if (busy) return;
+    try {
+      setLoading(true); setError('');
+      const chat = await api.get(`/ai/conversations/${id}/`);
+      setActiveId(chat.id); setMessages(chat.messages); setHistoryOpen(false); setMenuId(null);
+    } catch { setError('Could not open this conversation.'); }
+    finally { setLoading(false); }
   };
-  const clear = async () => { if (!window.confirm('Clear your assistant conversation history?')) return; try { await api.delete('/ai/clear/'); setMessages([]); setError(''); } catch { setError('Could not clear history.'); } };
+  const newChat = () => { setActiveId(null); setMessages([]); setQuery(''); setError(''); setHistoryOpen(false); setMenuId(null); input.current?.focus(); };
+  const send = async event => {
+    event.preventDefault();
+    const message = query.trim();
+    if (!message || busy || loading) return;
+    setBusy(true); setPending(message); setQuery(''); setError('');
+    try {
+      let id = activeId;
+      if (!id) {
+        const chat = await api.post('/ai/conversations/');
+        id = chat.id; setActiveId(id); setChats(current => [chat, ...current]);
+      }
+      const result = await api.post('/ai/chat/', { message, conversation_id: id }, { timeout: 60000 });
+      setMessages(current => [...current, result]);
+      setChats(current => [result.conversation, ...current.filter(chat => chat.id !== id)]);
+    } catch (err) {
+      setQuery(message); setError(err.response?.data?.detail || 'Could not get a response. Your message is ready to retry.');
+    } finally { setBusy(false); setPending(''); input.current?.focus(); }
+  };
+  const rename = async chat => {
+    setMenuId(null);
+    const title = window.prompt('Rename conversation', chat.title);
+    if (title === null || title.trim() === chat.title) return;
+    if (!title.trim() || title.trim().length > 120) { setError('Enter a title of up to 120 characters.'); return; }
+    try {
+      const updated = await api.patch(`/ai/conversations/${chat.id}/`, { title: title.trim() });
+      setChats(current => [updated, ...current.filter(item => item.id !== chat.id)]); setError('');
+    } catch { setError('Could not rename this conversation.'); }
+  };
+  const remove = async chat => {
+    setMenuId(null);
+    if (!window.confirm(`Delete “${chat.title}”?`)) return;
+    try {
+      await api.delete(`/ai/conversations/${chat.id}/`);
+      setChats(current => current.filter(item => item.id !== chat.id));
+      if (activeId === chat.id) newChat();
+      setError('');
+    } catch { setError('Could not delete this conversation.'); }
+  };
+
   return <section className="assist-page" aria-label="Assistant conversation">
-    <header className="assist-header"><div><h1>{agent?.name || 'OptiCore Assist'}</h1><p>Read-only workspace assistant</p></div><button className="btn btn-secondary" type="button" onClick={clear} disabled={busy || !messages.length}>Clear history</button></header>
-    <div className="assist-conversation" ref={conversation} role="log" aria-live="polite">{!messages.length && !busy && <div className="assist-welcome"><ChatBubbleLeftRightIcon /><h2>How can I help?</h2><p>Ask about the tasks, leave, attendance and performance records available to you.</p><div className="assist-suggestions">{['Summarize my tasks', 'Show pending leave', 'Attendance today', 'Draft a workspace report', 'Whose agent are you?'].map(text => <button type="button" key={text} onClick={() => { setQuery(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
-      <div className="assist-messages">{messages.map((m, i) => <React.Fragment key={m.id || i}><div className="assist-message-user"><div>{m.message}</div></div><article className="assist-message-agent"><strong>{agent?.name || 'OptiCore Assist'}</strong><p>{m.response}</p><div className="assist-sources">{m.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div>{m.trace?.length > 0 && <details className="assist-steps"><summary>How this was prepared</summary><ol>{m.trace.map(step => <li key={step}>{step}</li>)}</ol></details>}</article></React.Fragment>)}{busy && <><div className="assist-message-user"><div>{pending}</div></div><p className="assist-thinking" role="status">Checking available records…</p></>}</div></div>
-    <div className="assist-compose-wrap">{error && <p role="alert">{error}</p>}<form className="assist-compose" onSubmit={send}><label className="sr-only" htmlFor="assist-question">Message your assistant</label><textarea ref={input} id="assist-question" required maxLength={2000} rows={2} placeholder={`Message ${agent?.name || 'OptiCore Assist'}…`} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} /><button type="submit" className="assist-send" disabled={busy || !query.trim()} aria-label="Send message"><ArrowUpIcon /></button></form><p className="assist-caption">Uses records available to your role. Enter sends; Shift+Enter adds a line.</p></div>
+    <header className="assist-header">
+      <h1>{agent?.name || 'OptiCore Assist'}</h1>
+      <div className="assist-header-actions">
+        <div className="assist-history" ref={historyMenu}>
+          <button className="assist-action" type="button" disabled={busy || loading} aria-label="Chat history" aria-expanded={historyOpen} onClick={() => { setHistoryOpen(!historyOpen); setMenuId(null); }}><ClockIcon /> <span>Chat history</span></button>
+          {historyOpen && <div className="assist-history-panel">
+            <div className="assist-history-title">Chat history</div>
+            {!chats.length && <p className="assist-history-empty">No conversations yet.</p>}
+            <div className="assist-history-list">{chats.map(chat => <div className={`assist-history-row ${activeId === chat.id ? 'active' : ''}`} key={chat.id}>
+              <button className="assist-history-chat" type="button" onClick={() => openChat(chat.id)} title={chat.title}>{chat.title}</button>
+              <div className="assist-row-menu"><button className="assist-more" type="button" aria-label={`Options for ${chat.title}`} aria-expanded={menuId === chat.id} onClick={() => setMenuId(menuId === chat.id ? null : chat.id)}><EllipsisHorizontalIcon /></button>
+                {menuId === chat.id && <div className="assist-row-options"><button type="button" onClick={() => rename(chat)}>Rename</button><button type="button" onClick={() => remove(chat)}>Delete</button></div>}
+              </div>
+            </div>)}</div>
+          </div>}
+        </div>
+        <button className="assist-action" type="button" disabled={busy || loading} aria-label="New chat" onClick={newChat}><PlusIcon /> <span>New chat</span></button>
+      </div>
+    </header>
+    <div className="assist-conversation" ref={conversation} role="log" aria-live="polite">
+      {!messages.length && !busy && !loading && <div className="assist-welcome"><ChatBubbleLeftRightIcon /><h2>How can I help?</h2><p>Ask a question or explore your workspace.</p><div className="assist-suggestions">{['Summarize my tasks', 'Show pending leave', 'Attendance today', 'Draft a workspace report', 'Whose agent are you?'].map(text => <button type="button" key={text} onClick={() => { setQuery(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
+      <div className="assist-messages">{messages.map(m => <React.Fragment key={m.id}><div className="assist-message-user"><div>{m.message}</div></div><article className="assist-message-agent"><strong>{agent?.name || 'OptiCore Assist'}</strong><p>{m.response}</p><div className="assist-sources">{m.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div></article></React.Fragment>)}{busy && <><div className="assist-message-user"><div>{pending}</div></div><p className="assist-thinking" role="status">Thinking…</p></>}</div>
+    </div>
+    <div className="assist-compose-wrap">{error && <p className="assist-error" role="alert">{error}</p>}<form className="assist-compose" onSubmit={send}><label className="sr-only" htmlFor="assist-question">Message your assistant</label><textarea ref={input} id="assist-question" required maxLength={2000} rows={2} placeholder={`Message ${agent?.name || 'OptiCore Assist'}…`} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} /><button type="submit" className="assist-send" disabled={busy || loading || !query.trim()} aria-label="Send message"><ArrowUpIcon /></button></form></div>
   </section>;
 }

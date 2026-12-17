@@ -2,9 +2,48 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .ai_service import AIService, TOOLS, identity
+from .ai_service import AIService, AssistantConfigurationError, TOOLS, identity
 from .models import AgentSettings, ChatMessage
 from rest_framework.throttling import UserRateThrottle
+from django.shortcuts import get_object_or_404
+import logging
+from .models import Conversation
+
+logger = logging.getLogger(__name__)
+
+
+def conversation_data(item):
+    return {'id': item.id, 'title': item.title, 'updated_at': item.updated_at}
+
+
+def message_data(item):
+    return {'id': item.id, 'message': item.message, 'response': item.response, 'sources': item.sources, 'timestamp': item.timestamp}
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def conversations(request):
+    if request.method == 'POST':
+        item = Conversation.objects.create(user=request.user)
+        return Response(conversation_data(item), status=201)
+    return Response([conversation_data(item) for item in Conversation.objects.filter(user=request.user)])
+
+
+@api_view(['GET', 'PATCH', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def conversation_detail(request, pk):
+    item = get_object_or_404(Conversation, pk=pk, user=request.user)
+    if request.method == 'DELETE':
+        item.delete()
+        return Response(status=204)
+    if request.method == 'PATCH':
+        title = request.data.get('title')
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 120:
+            return Response({'detail': 'Enter a title of up to 120 characters.'}, status=400)
+        item.title = title.strip()
+        item.save(update_fields=['title', 'updated_at'])
+        return Response(conversation_data(item))
+    return Response({**conversation_data(item), 'messages': [message_data(m) for m in item.messages.order_by('timestamp', 'id')]})
 
 
 class AssistantRateThrottle(UserRateThrottle):
@@ -30,9 +69,24 @@ def chat_with_ai(request):
     message = request.data.get('message', '')
     if not isinstance(message, str) or not message.strip() or len(message) > 2000:
         return Response({'detail': 'Enter a message of up to 2000 characters.'}, status=400)
-    result = AIService().answer(message.strip(), request.user)
-    saved = ChatMessage.objects.create(user=request.user, message=message.strip(), response=result['response'], sources=result['sources'])
-    return Response({**result, 'timestamp': saved.timestamp, 'message': message.strip()})
+    conversation_id = request.data.get('conversation_id')
+    if not isinstance(conversation_id, int) or isinstance(conversation_id, bool):
+        return Response({'detail': 'Select a conversation.'}, status=400)
+    conversation = get_object_or_404(Conversation, pk=conversation_id, user=request.user)
+    previous = list(conversation.messages.order_by('-timestamp', '-id')[:10])
+    history = [{'user': m.message, 'assistant': m.response} for m in reversed(previous)]
+    try:
+        result = AIService().generate_reply(message.strip(), request.user, history)
+    except AssistantConfigurationError as exc:
+        return Response({'detail': str(exc)}, status=503)
+    except Exception:
+        logger.warning('Gemini request failed')
+        return Response({'detail': 'The assistant is temporarily unavailable. Please try again.'}, status=502)
+    saved = ChatMessage.objects.create(user=request.user, conversation=conversation, message=message.strip(), response=result['response'], sources=result['sources'])
+    if conversation.title == 'New chat' and not previous:
+        conversation.title = message.strip()[:120]
+    conversation.save(update_fields=['title', 'updated_at'])
+    return Response({**result, **message_data(saved), 'conversation': conversation_data(conversation)})
 
 
 @api_view(['GET'])
