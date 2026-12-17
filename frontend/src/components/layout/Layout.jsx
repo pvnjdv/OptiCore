@@ -19,12 +19,17 @@ function contrastingText(color) {
 const Layout = () => {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebarCollapsed') === 'true');
   const [branding, setBranding] = useState({ name: 'HRMS', logo: null, ...themeDefaults });
+  const [previewBranding, setPreviewBranding] = useState(null);
+  const [brandingStatus, setBrandingStatus] = useState('loading');
 
   useEffect(() => {
     let active = true;
     const loadBranding = () => api.get('/website-settings/').then(updated => {
-      if (active) setBranding(current => JSON.stringify(current) === JSON.stringify(updated) ? current : updated);
-    }).catch(() => {});
+      if (active) {
+        setBranding(current => JSON.stringify(current) === JSON.stringify(updated) ? current : updated);
+        setBrandingStatus('ready');
+      }
+    }).catch(() => { if (active) setBrandingStatus(current => current === 'loading' ? 'error' : current); });
     loadBranding();
     const timer = setInterval(loadBranding, 30000);
     return () => { active = false; clearInterval(timer); };
@@ -35,7 +40,8 @@ const Layout = () => {
     return !current;
   });
 
-  const theme = { ...themeDefaults, ...branding };
+  const displayedBranding = { ...branding, ...previewBranding };
+  const theme = { ...themeDefaults, ...displayedBranding };
   const themeStyle = {
     '--theme-primary': theme.primary_color,
     '--theme-on-primary': contrastingText(theme.primary_color),
@@ -49,9 +55,9 @@ const Layout = () => {
   };
 
   return (
-    <BrandingContext.Provider value={{ branding, setBranding }}>
+    <BrandingContext.Provider value={{ branding, setBranding, setPreviewBranding, brandingStatus }}>
     <div style={themeStyle} className={`layout${collapsed ? ' sidebar-collapsed' : ''}`}>
-      <Header branding={branding} />
+      <Header branding={displayedBranding} />
       <div className="layout-body">
         <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
         <main className="main-content">
