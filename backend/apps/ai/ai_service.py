@@ -93,6 +93,7 @@ class AIService:
 
     def generate_reply(self, query, user, history, target=None):
         from .network import AgentNetwork, person_card
+        from .page_metrics import workspace_metrics
 
         speaker = target or user
         owner = identity(speaker)
@@ -110,7 +111,12 @@ class AIService:
 
         workspace = Workspace(user)
         network = AgentNetwork(user)
-        tools = [workspace.read_workspace, network.find_agents, network.ask_coworker_agent]
+
+        def read_page_metrics(section: str) -> dict:
+            """Read page counts for employees, tasks, leaves, attendance-history, calendar, departments, performance, documents, payslip, or settings."""
+            return {'metrics': workspace_metrics(user, section)}
+
+        tools = [workspace.read_workspace, read_page_metrics, network.find_agents, network.ask_coworker_agent]
         if target is not None:
             def read_owner_data(topic: str) -> dict:
                 """Read the agent owner's profile, tasks, attendance, leave, or goals."""

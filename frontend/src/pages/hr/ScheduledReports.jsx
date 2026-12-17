@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api';
+import { getAllPages } from '../../services/pagination';
 import toast from 'react-hot-toast';
 
 const REPORT_TYPES = [
@@ -50,8 +51,7 @@ const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = ()
   const fetchReports = async () => {
     try {
       setLoading(true);
-      const data = await api.get('analytics/scheduled-reports/');
-      setReports(Array.isArray(data) ? data : data.results || []);
+      setReports(await getAllPages('/analytics/scheduled-reports/'));
     } catch (error) {
       console.error('Failed to load scheduled reports', error);
       toast.error('Failed to load scheduled reports');
@@ -92,16 +92,32 @@ const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = ()
   const handleRunNow = async (reportId) => {
     try {
       toast.loading('Generating report...', { id: 'run-now' });
-      const response = await api.post(`analytics/scheduled-reports/${reportId}/run_now/`);
+      await api.post(`analytics/scheduled-reports/${reportId}/run_now/`);
       toast.success('Report generated', { id: 'run-now' });
-      if (response?.file) {
-        window.open(response.file, '_blank');
-      }
       fetchReports();
     } catch (error) {
       console.error('Failed to run report', error);
       toast.error('Failed to run report', { id: 'run-now' });
     }
+  };
+
+  const download = async report => {
+    try {
+      const file = await api.get(`/analytics/scheduled-reports/${report.id}/download/`, { responseType: 'blob' });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `report-${report.id}.${report.file_format === 'excel' ? 'xlsx' : 'csv'}`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch { toast.error('Could not download this report.'); }
+  };
+
+  const toggleSchedule = async report => {
+    try {
+      await api.patch(`/analytics/scheduled-reports/${report.id}/`, { is_active: !report.is_active });
+      await fetchReports();
+    } catch { toast.error('Could not update this schedule.'); }
   };
 
   const handleDelete = async (reportId) => {
@@ -116,8 +132,8 @@ const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = ()
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="workspace-page">
+      <div className="page-content">
         {!embedded && <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Scheduled Reports</h1>
           <p className="mt-2 text-gray-600">Create automated HR reports and run them on a schedule.</p>
@@ -236,12 +252,17 @@ const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = ()
             <h2 className="text-lg font-semibold text-gray-900">Existing schedules</h2>
             <button
               onClick={fetchReports}
-              className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+              className="btn btn-secondary"
             >
               Refresh
             </button>
           </div>
 
+          {!loading && <dl className="workspace-details workspace-panel p-4 mb-4">
+            <div><dt>Schedules</dt><dd>{reports.length}</dd></div>
+            <div><dt>Active</dt><dd>{reports.filter(report => report.is_active).length}</dd></div>
+            <div><dt>Files available</dt><dd>{reports.filter(report => report.last_report_file).length}</dd></div>
+          </dl>}
           {loading ? (
             <div className="text-gray-600">Loading schedules...</div>
           ) : reports.length === 0 ? (
@@ -249,7 +270,7 @@ const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = ()
           ) : (
             <div className="space-y-3">
               {reports.map((report) => (
-                <div key={report.id} className="border border-gray-100 rounded-lg p-4">
+                <div key={report.id} className="workspace-panel p-4">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h3 className="font-semibold text-gray-900">{report.name}</h3>
@@ -257,19 +278,25 @@ const ScheduledReports = ({ embedded = false, showForm = false, onCloseForm = ()
                         {report.report_type} • {report.file_format} • {report.schedule_type}
                       </p>
                       <p className="text-xs text-gray-500 mt-1">
-                        Next run: {report.next_run_at || 'Not scheduled'}
+                        {report.is_active ? 'Active' : 'Paused'} · Next run: {report.is_active && report.next_run_at ? new Date(report.next_run_at).toLocaleString() : 'Not scheduled'}
                       </p>
+                      <p className="text-xs text-gray-500">
+                        Last run: {report.last_run_at ? new Date(report.last_run_at).toLocaleString() : 'Never'} · {report.last_status}
+                      </p>
+                      {report.last_message && <p className="text-sm">{report.last_message}</p>}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button className="btn btn-secondary btn-sm" onClick={() => toggleSchedule(report)}>{report.is_active ? 'Pause' : 'Resume'}</button>
+                      {report.last_report_file && <button className="btn btn-secondary btn-sm" onClick={() => download(report)}>Download latest</button>}
                       <button
                         onClick={() => handleRunNow(report.id)}
-                        className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-sm hover:bg-emerald-700"
+                        className="btn btn-primary btn-sm"
                       >
                         Run now
                       </button>
                       <button
                         onClick={() => handleDelete(report.id)}
-                        className="px-3 py-1 rounded-lg bg-gray-100 text-gray-700 text-sm hover:bg-gray-200"
+                        className="btn btn-secondary btn-sm"
                       >
                         Delete
                       </button>

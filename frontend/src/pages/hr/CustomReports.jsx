@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
 import toast from 'react-hot-toast';
 
 const REPORT_TYPES = [
@@ -30,27 +30,24 @@ const CustomReports = ({ embedded = false }) => {
 
   const handleGenerate = async (event) => {
     event.preventDefault();
+    if (form.report_type !== 'employees' && form.start_date && form.end_date && form.start_date > form.end_date) {
+      toast.error('The end date must follow the start date.');
+      return;
+    }
     try {
       setLoading(true);
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
-      const reportUrl = `${apiBaseUrl.replace(/\/$/, '')}/analytics/custom-report/`;
-      const token = localStorage.getItem('token');
-
       const payload = {
         report_type: form.report_type,
         file_format: form.file_format,
-        start_date: form.start_date || null,
-        end_date: form.end_date || null,
+        start_date: form.report_type === 'employees' ? null : form.start_date || null,
+        end_date: form.report_type === 'employees' ? null : form.end_date || null,
       };
 
-      const response = await axios.post(reportUrl, payload, {
-        responseType: 'blob',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      const report = await api.post('/analytics/custom-report/', payload, { responseType: 'blob' });
 
       const extension = form.file_format === 'excel' ? 'xlsx' : form.file_format;
       const filename = `custom_${form.report_type}.${extension}`;
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const url = window.URL.createObjectURL(report);
       const link = document.createElement('a');
       link.href = url;
       link.setAttribute('download', filename);
@@ -69,14 +66,14 @@ const CustomReports = ({ embedded = false }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="workspace-page">
+      <div className={embedded ? undefined : "page-content"}>
         {!embedded && <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Custom Reports</h1>
           <p className="mt-2 text-gray-600">Build and download one-off HR reports.</p>
         </div>}
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="p-2">
           <form onSubmit={handleGenerate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Report Type</label>
@@ -128,7 +125,7 @@ const CustomReports = ({ embedded = false }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="btn btn-primary"
               >
                 {loading ? 'Generating...' : 'Generate Report'}
               </button>

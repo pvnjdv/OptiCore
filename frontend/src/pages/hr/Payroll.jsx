@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
+import { getAllPages } from '../../services/pagination';
+import './WorkspacePages.css';
 
 const Payroll = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [payrollRuns, setPayrollRuns] = useState([]);
   const [salaryStructures, setSalaryStructures] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [runFilter, setRunFilter] = useState(null);
   const [payslips, setPayslips] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showCreateRun, setShowCreateRun] = useState(false);
@@ -14,7 +18,6 @@ const Payroll = () => {
   const [showBonusModal, setShowBonusModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [processingPayroll, setProcessingPayroll] = useState(false);
-  const [selectedPayrollRun, setSelectedPayrollRun] = useState(null);
   
   const [newRun, setNewRun] = useState({
     year: new Date().getFullYear(),
@@ -49,102 +52,51 @@ const Payroll = () => {
   });
   
   const [reportConfig, setReportConfig] = useState({
-    type: 'monthly_summary',
     month: new Date().getMonth() + 1,
     year: new Date().getFullYear(),
-    department: '',
     format: 'csv'
   });
   
-  const [dashboardStats, setDashboardStats] = useState({
-    totalEmployees: 0,
-    totalSalaryExpense: 0,
-    pendingPayrolls: 0,
-    completedPayrolls: 0
-  });
-
-  useEffect(() => {
-    fetchAllData();
-  }, []);
-
-  // Recalculate dashboard stats when data changes
-  useEffect(() => {
-    if (employees.length > 0 || payslips.length > 0 || payrollRuns.length > 0) {
-      calculateDashboardStats();
-    }
-  }, [employees, payslips, payrollRuns]);
-  
-  const fetchAllData = async () => {
-    await Promise.all([
-      fetchPayrollRuns(),
-      fetchSalaryStructures(), 
-      fetchEmployees(),
-      fetchPayslips()
-    ]);
-    // Calculate stats after all data is fetched
-    calculateDashboardStats();
+  const [loadError, setLoadError] = useState(false);
+  const [selectedPayslip, setSelectedPayslip] = useState(null);
+  const visiblePayslips = runFilter ? payslips.filter(item => item.payroll_run === runFilter.id) : payslips;
+  const currentYear = String(new Date().getFullYear());
+  const dashboardStats = {
+    totalEmployees: new Set(salaryStructures.filter(item => item.is_active).map(item => item.employee)).size,
+    totalSalaryExpense: payslips.filter(item => item.payroll_period?.startsWith(currentYear))
+      .reduce((sum, item) => sum + Number(item.net_salary || 0), 0),
+    pendingPayrolls: payrollRuns.filter(run => !run.processed).length,
+    completedPayrolls: payrollRuns.filter(run => run.processed).length,
   };
 
-  const fetchPayrollRuns = async () => {
-    try {
-      const response = await api.get('/payroll/payroll-runs/');
-      setPayrollRuns(response.results || response.data || []);
-    } catch (error) {
-      console.error('Error fetching payroll runs:', error);
-      alert('Failed to fetch payroll runs');
-    }
-  };
-
-  const fetchSalaryStructures = async () => {
-    try {
-      const response = await api.get('/payroll/salary-structures/');
-      setSalaryStructures(response.results || response.data || []);
-    } catch (error) {
-      console.error('Error fetching salary structures:', error);
-      alert('Failed to fetch salary structures');
-    }
-  };
-
+  const fetchPayrollRuns = async () => setPayrollRuns(await getAllPages('/payroll/payroll-runs/'));
+  const fetchSalaryStructures = async () => setSalaryStructures(await getAllPages('/payroll/salary-structures/'));
+  const fetchPayslips = async () => setPayslips(await getAllPages('/payroll/payslips/'));
   const fetchEmployees = async () => {
+    const people = await getAllPages('/employees/');
+    setEmployees(people.filter(person => person.status === 'ACTIVE' && person.user_details)
+      .map(person => ({ ...person.user_details, id: person.user })));
+  };
+
+  const fetchAllData = async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
-      const response = await api.get('/users/');
-      const employeeList = response.results || response.data || [];
-      setEmployees(employeeList.filter(emp => emp.is_active));
-    } catch (error) {
-      console.error('Error fetching employees:', error);
-      alert('Failed to fetch employees');
+      await Promise.all([fetchPayrollRuns(), fetchSalaryStructures(), fetchEmployees(), fetchPayslips()]);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
     }
   };
-  
-  const fetchPayslips = async () => {
-    try {
-      const response = await api.get('/payroll/payslips/');
-      setPayslips(response.results || response.data || []);
-    } catch (error) {
-      console.error('Error fetching payslips:', error);
-    }
-  };
-  
-  const calculateDashboardStats = () => {
-    try {
-      const stats = {
-        totalEmployees: employees.length,
-        totalSalaryExpense: payslips.reduce((sum, slip) => sum + parseFloat(slip.net_salary || 0), 0),
-        pendingPayrolls: payrollRuns.filter(run => !run.processed).length,
-        completedPayrolls: payrollRuns.filter(run => run.processed).length
-      };
-      setDashboardStats(stats);
-    } catch (error) {
-      console.error('Error calculating dashboard stats:', error);
-    }
-  };
+
+  useEffect(() => { fetchAllData(); }, []);
 
   const handleCreatePayrollRun = async () => {
     setLoading(true);
     try {
       await api.post('/payroll/payroll-runs/', newRun);
       await fetchPayrollRuns();
-      calculateDashboardStats();
       setShowCreateRun(false);
       setNewRun({
         year: new Date().getFullYear(),
@@ -175,13 +127,7 @@ const Payroll = () => {
       
       await fetchAllData();
       
-      const result = response.data;
-      alert(`Payroll processed successfully!\n\nDetails:\n- Employees processed: ${result.processed_count}\n- Errors: ${result.errors?.length || 0}`);
-      
-      if (result.errors && result.errors.length > 0) {
-        console.warn('Payroll processing errors:', result.errors);
-      }
-      
+      toast.success(`${response.detail}. ${response.payslips.length} payslips generated.`);
     } catch (error) {
       console.error('Error processing payroll:', error);
       const errorMessage = error.response?.data?.detail || 
@@ -222,7 +168,7 @@ const Payroll = () => {
         applicable_year: new Date().getFullYear()
       });
       
-      alert(`${response.data.detail}`);
+      toast.success(response.detail);
     } catch (error) {
       console.error('Error creating bonuses:', error);
       alert('Error creating bonuses: ' + (error.response?.data?.detail || error.message));
@@ -234,13 +180,16 @@ const Payroll = () => {
   const generateReport = async () => {
     setLoading(true);
     try {
-      let url = '/payroll/payroll-runs/';
-      if (reportConfig.type === 'monthly_summary') {
-        url = `/payroll/payslips/?year=${reportConfig.year}&month=${reportConfig.month}`;
-      }
-      
-      const response = await api.get(url);
-      const data = response.results || response.data || [];
+      const period = `${reportConfig.year}-${String(reportConfig.month).padStart(2, '0')}`;
+      const slips = await getAllPages(`/payroll/payslips/?year=${reportConfig.year}&month=${reportConfig.month}`);
+      const data = slips.map(item => ({
+        employee: item.employee_name,
+        period,
+        gross: Number(item.gross_salary),
+        deductions: Number(item.total_deductions),
+        net: Number(item.net_salary),
+        payment_status: item.payment_status?.status || 'Not recorded',
+      }));
       
       if (reportConfig.format === 'csv') {
         downloadCSV(data, `payroll_report_${reportConfig.year}_${reportConfig.month}.csv`);
@@ -266,7 +215,13 @@ const Payroll = () => {
     const headers = Object.keys(data[0]);
     const csvContent = [
       headers.join(','),
-      ...data.map(row => headers.map(header => JSON.stringify(row[header] || '')).join(','))
+      ...data.map(row => headers.map(header => (() => {
+        const value = row[header];
+        if (typeof value === 'number') return String(value);
+        const text = String(value ?? '');
+        const safe = /^\s*[=+@-]/.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text;
+        return '"' + safe.replaceAll('"', '""') + '"';
+      })()).join(','))
     ].join('\n');
     
     const blob = new Blob([csvContent], { type: 'text/csv' });
@@ -324,7 +279,6 @@ const Payroll = () => {
       });
       
       await fetchSalaryStructures();
-      calculateDashboardStats();
       setShowSalaryModal(false);
       resetSalaryStructureForm();
       alert('Salary structure created successfully!');
@@ -378,33 +332,33 @@ const Payroll = () => {
   };
 
   return (
-    <div>
-      <div className="page-header admin-page-actions">
+    <div className="workspace-page payroll-page">
+      <div className="page-header">
         <h1 className="page-title">Payroll</h1>
         <div className="flex flex-wrap gap-3">
           <button 
-            className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+            className="btn btn-secondary"
             onClick={() => setShowSalaryModal(true)}
             disabled={loading}
           >
              Add Salary Structure
           </button>
           <button 
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+            className="btn btn-secondary"
             onClick={() => setShowCreateRun(true)}
             disabled={loading}
           >
              Create Payroll Run
           </button>
           <button 
-            className="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+            className="btn btn-secondary"
             onClick={() => setShowBonusModal(true)}
             disabled={loading}
           >
              Add Bonus
           </button>
           <button 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+            className="btn btn-secondary"
             onClick={() => setShowReportModal(true)}
             disabled={loading}
           >
@@ -413,97 +367,50 @@ const Payroll = () => {
         </div>
       </div>
       
-      <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <div className="workspace-note">
         Payroll calculations use sample rules. Processing is available only with sample data enabled.
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex overflow-x-auto border-b border-gray-200 mb-6">
-        <button 
-          className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
-            activeTab === 'dashboard' 
-              ? 'border-blue-500 text-blue-600 bg-blue-50' 
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
-          onClick={() => setActiveTab('dashboard')}
-        >
-           Dashboard
-        </button>
-        <button 
-          className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
-            activeTab === 'payroll-runs' 
-              ? 'border-blue-500 text-blue-600 bg-blue-50' 
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
-          onClick={() => setActiveTab('payroll-runs')}
-        >
-           Payroll Runs
-        </button>
-        <button 
-          className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
-            activeTab === 'salary-structures' 
-              ? 'border-blue-500 text-blue-600 bg-blue-50' 
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
-          onClick={() => setActiveTab('salary-structures')}
-        >
-           Salary Structures
-        </button>
-        <button 
-          className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
-            activeTab === 'payslips' 
-              ? 'border-blue-500 text-blue-600 bg-blue-50' 
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
-          onClick={() => setActiveTab('payslips')}
-        >
-           Payslips
-        </button>
-        <button 
-          className={`px-6 py-3 font-medium text-sm border-b-2 transition-colors ${
-            activeTab === 'compliance' 
-              ? 'border-blue-500 text-blue-600 bg-blue-50' 
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-          }`}
-          onClick={() => setActiveTab('compliance')}
-        >
-          ⚖️ Compliance
-        </button>
+      <div className="workspace-tabs" aria-label="Payroll section">
+        {Object.entries({ dashboard: 'Overview', 'payroll-runs': 'Payroll runs', 'salary-structures': 'Salary structures', payslips: 'Payslips' }).map(([id, label]) =>
+          <button type="button" key={id} className="btn btn-secondary" aria-pressed={activeTab === id}
+            onClick={() => setActiveTab(id)}>{label}</button>)}
       </div>
-      
+      {loadError && <div className="workspace-note" role="alert">Some payroll records could not be loaded. <button className="btn btn-secondary" onClick={fetchAllData}>Retry</button></div>}
+
       <div className="space-y-6">
         {/* Dashboard Tab */}
         {activeTab === 'dashboard' && (
           <div>
             {/* Key Metrics */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <div className="bg-white rounded-lg shadow-md p-6 text-center hover:shadow-lg transition-shadow">
-                <h3 className="text-gray-700 text-lg font-semibold mb-2">👥 Total Employees</h3>
+              <div className="workspace-panel p-6 text-center hover:shadow-lg transition-shadow">
+                <h3 className="text-gray-700 text-lg font-semibold mb-2">Employees covered</h3>
                 <div className="text-3xl font-bold text-gray-900 mb-1">
                   {dashboardStats.totalEmployees}
                 </div>
                 <small className="text-gray-500">With salary structures</small>
               </div>
               
-              <div className="bg-white rounded-lg shadow-md p-6 text-center hover:shadow-lg transition-shadow">
-                <h3 className="text-gray-700 text-lg font-semibold mb-2">💰 Total Expense</h3>
+              <div className="workspace-panel p-6 text-center hover:shadow-lg transition-shadow">
+                <h3 className="text-gray-700 text-lg font-semibold mb-2">Recorded net pay</h3>
                 <div className="text-3xl font-bold text-gray-900 mb-1">
                   {formatCurrency(dashboardStats.totalSalaryExpense)}
                 </div>
-                <small className="text-gray-500">This year</small>
+                <small className="text-gray-500">Year to date</small>
               </div>
               
-              <div className="bg-white rounded-lg shadow-md p-6 text-center hover:shadow-lg transition-shadow">
-                <h3 className="text-gray-700 text-lg font-semibold mb-2">⏳ Pending</h3>
-                <div className="text-3xl font-bold text-yellow-600 mb-1">
+              <div className="workspace-panel p-6 text-center hover:shadow-lg transition-shadow">
+                <h3 className="text-gray-700 text-lg font-semibold mb-2">Pending</h3>
+                <div className="text-3xl font-bold text-gray-700 mb-1">
                   {dashboardStats.pendingPayrolls}
                 </div>
                 <small className="text-gray-500">Payroll runs</small>
               </div>
               
-              <div className="bg-white rounded-lg shadow-md p-6 text-center hover:shadow-lg transition-shadow">
+              <div className="workspace-panel p-6 text-center hover:shadow-lg transition-shadow">
                 <h3 className="text-gray-700 text-lg font-semibold mb-2"> Completed</h3>
-                <div className="text-3xl font-bold text-green-600 mb-1">
+                <div className="text-3xl font-bold text-gray-700 mb-1">
                   {dashboardStats.completedPayrolls}
                 </div>
                 <small className="text-gray-500">Payroll runs</small>
@@ -511,32 +418,32 @@ const Payroll = () => {
             </div>
             
             {/* Quick Actions */}
-            <div className="bg-white rounded-lg shadow-md">
+            <div className="workspace-panel">
               <div className="px-6 py-4 border-b border-gray-200">
-                <h5 className="text-lg font-semibold text-gray-900 m-0">⚡ Quick Actions</h5>
+                <h5 className="text-lg font-semibold text-gray-900 m-0">Quick actions</h5>
               </div>
               <div className="p-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   <button 
-                    className="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-lg font-medium transition-colors"
+                    className="btn btn-secondary"
                     onClick={() => setActiveTab('payroll-runs')}
                   >
                      Manage Payroll Runs
                   </button>
                   <button 
-                    className="bg-green-600 hover:bg-green-700 text-white p-4 rounded-lg font-medium transition-colors"
+                    className="btn btn-secondary"
                     onClick={() => setActiveTab('salary-structures')}
                   >
                      Manage Salaries
                   </button>
                   <button 
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-lg font-medium transition-colors"
+                    className="btn btn-secondary"
                     onClick={() => setActiveTab('payslips')}
                   >
                      View Payslips
                   </button>
                   <button 
-                    className="bg-orange-600 hover:bg-orange-700 text-white p-4 rounded-lg font-medium transition-colors"
+                    className="btn btn-secondary"
                     onClick={() => setShowCreateRun(true)}
                   >
                      Create New Payroll
@@ -549,7 +456,7 @@ const Payroll = () => {
         
         {/* Payroll Runs Tab */}
         {activeTab === 'payroll-runs' && (
-          <div className="bg-white rounded-lg shadow-md">
+          <div className="workspace-panel">
             <div className="px-6 py-4 border-b border-gray-200">
               <h5 className="text-lg font-semibold text-gray-900 m-0">Payroll Runs Management</h5>
             </div>
@@ -564,11 +471,11 @@ const Payroll = () => {
               )}
               
               {payrollRuns.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#666' }}>
+                <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--theme-muted)' }}>
                   <h4>No payroll runs found</h4>
                   <p>Create your first payroll run to get started with salary processing.</p>
                   <button 
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors"
+                    className="btn btn-secondary"
                     onClick={() => setShowCreateRun(true)}
                   >
                      Create Payroll Run
@@ -577,7 +484,7 @@ const Payroll = () => {
               ) : (
                 <div className="table-responsive">
                   <table className="table table-hover">
-                    <thead className="table-dark">
+                    <thead>
                       <tr>
                         <th>Period</th>
                         <th>Created By</th>
@@ -601,29 +508,29 @@ const Payroll = () => {
                               className={`badge ${run.processed ? 'bg-success' : 'bg-warning'}`}
                               style={{ fontSize: '0.75rem' }}
                             >
-                              {run.processed ? '✅ Processed' : '⏳ Pending'}
+                              {run.processed ? '✅ Processed' : 'Pending'}
                             </span>
                           </td>
                           <td>{run.payslip_count || 0}</td>
-                          <td style={{ color: '#27ae60', fontWeight: 'bold' }}>
+                          <td style={{ color: 'var(--theme-text)', fontWeight: 'bold' }}>
                             {formatCurrency(run.total_amount || 0)}
                           </td>
                           <td>
                             <div style={{ display: 'flex', gap: '0.25rem' }}>
                               {!run.processed ? (
                                 <button 
-                                  className="bg-yellow-600 hover:bg-yellow-700 text-white px-3 py-1 rounded text-sm font-medium transition-colors"
+                                  className="btn btn-secondary"
                                   onClick={() => handleRunPayroll(run.id)}
                                   disabled={loading || processingPayroll}
                                 >
-                                  🚀 Process
+                                  Process run
                                 </button>
                               ) : (
                                 <button 
-                                  className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded text-sm font-medium transition-colors"
+                                  className="btn btn-secondary"
                                   onClick={() => {
                                     // Open payroll summary
-                                    setSelectedPayrollRun(run);
+                                    setRunFilter(run);
                                     setActiveTab('payslips');
                                   }}
                                 >
@@ -644,26 +551,26 @@ const Payroll = () => {
 
         {/* Salary Structures Tab */}
         {activeTab === 'salary-structures' && (
-          <div className="bg-white rounded-lg shadow-md">
+          <div className="workspace-panel">
             <div className="px-6 py-4 border-b border-gray-200">
               <h5 className="text-lg font-semibold text-gray-900 m-0">Employee Salary Structures</h5>
             </div>
             <div className="p-6">
               {salaryStructures.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#555' }}>
-                  <h4 style={{ color: '#2c3e50' }}>No salary structures found</h4>
+                <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--theme-muted)' }}>
+                  <h4 style={{ color: 'var(--theme-text)' }}>No salary structures found</h4>
                   <p>Add salary structures for employees to enable payroll processing.</p>
                   <button 
-                    className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium transition-colors"
+                    className="btn btn-secondary"
                     onClick={() => setShowSalaryModal(true)}
                   >
-                    💰 Add Salary Structure
+                    Add Salary Structure
                   </button>
                 </div>
               ) : (
                 <div className="table-responsive">
                   <table className="table table-hover">
-                    <thead className="table-dark">
+                    <thead>
                       <tr>
                         <th>Employee</th>
                         <th>Type</th>
@@ -693,7 +600,7 @@ const Payroll = () => {
                                 {structure.salary_type}
                               </span>
                             </td>
-                            <td style={{ color: '#27ae60', fontWeight: 'bold' }}>
+                            <td style={{ color: 'var(--theme-text)', fontWeight: 'bold' }}>
                               {formatCurrency(structure.basic)}
                             </td>
                             <td>
@@ -703,10 +610,10 @@ const Payroll = () => {
                               }
                             </td>
                             <td>{formatCurrency(totalAllowances)}</td>
-                            <td style={{ color: '#e74c3c' }}>
+                            <td style={{ color: 'var(--theme-text)' }}>
                               {formatCurrency(totalDeductions)}
                             </td>
-                            <td style={{ color: '#3498db', fontWeight: 'bold' }}>
+                            <td style={{ color: 'var(--theme-text)', fontWeight: 'bold' }}>
                               {structure.annual_ctc > 0 ? formatCurrency(structure.annual_ctc) : 'Not set'}
                             </td>
                             <td>
@@ -732,20 +639,21 @@ const Payroll = () => {
         
         {/* Payslips Tab */}
         {activeTab === 'payslips' && (
-          <div className="bg-white rounded-lg shadow-md">
+          <div className="workspace-panel">
             <div className="px-6 py-4 border-b border-gray-200">
-              <h5 className="text-lg font-semibold text-gray-900 m-0">Employee Payslips</h5>
+              <h5 className="text-lg font-semibold text-gray-900 m-0">Payslips{runFilter && ` · ${formatMonth(runFilter.month, runFilter.year)}`}</h5>
+              {runFilter && <button className="btn btn-secondary" onClick={() => setRunFilter(null)}>Show all periods</button>}
             </div>
             <div className="p-6">
-              {payslips.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem', color: '#555' }}>
-                  <h4 style={{ color: '#2c3e50' }}>No payslips found</h4>
+              {visiblePayslips.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--theme-muted)' }}>
+                  <h4 style={{ color: 'var(--theme-text)' }}>No payslips found</h4>
                   <p>Process a payroll run to generate payslips.</p>
                 </div>
               ) : (
                 <div className="table-responsive">
                   <table className="table table-hover">
-                    <thead className="table-dark">
+                    <thead>
                       <tr>
                         <th>Employee</th>
                         <th>Period</th>
@@ -758,17 +666,17 @@ const Payroll = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {payslips.map((payslip) => (
+                      {visiblePayslips.map((payslip) => (
                         <tr key={payslip.id}>
                           <td><strong>{payslip.employee_name}</strong></td>
                           <td>{payslip.payroll_period}</td>
-                          <td style={{ color: '#27ae60', fontWeight: 'bold' }}>
+                          <td style={{ color: 'var(--theme-text)', fontWeight: 'bold' }}>
                             {formatCurrency(payslip.gross_salary)}
                           </td>
-                          <td style={{ color: '#e74c3c' }}>
+                          <td style={{ color: 'var(--theme-text)' }}>
                             {formatCurrency(payslip.total_deductions)}
                           </td>
-                          <td style={{ color: '#2c3e50', fontWeight: 'bold', fontSize: '1.1rem' }}>
+                          <td style={{ color: 'var(--theme-text)', fontWeight: 'bold', fontSize: '1.1rem' }}>
                             {formatCurrency(payslip.net_salary)}
                           </td>
                           <td>
@@ -782,16 +690,16 @@ const Payroll = () => {
                           <td>{new Date(payslip.generated_at).toLocaleDateString()}</td>
                           <td>
                             <div style={{ display: 'flex', gap: '0.25rem' }}>
-                              <button className="btn btn-outline-info btn-sm" title="View Details">
-                                👁️
+                              <button className="btn btn-secondary btn-sm" onClick={() => setSelectedPayslip(payslip)}>
+                                View
                               </button>
                               {payslip.payslip_pdf && (
                                 <button 
-                                  className="btn btn-outline-danger btn-sm" 
+                                  className="btn btn-secondary btn-sm"
                                   title="Download PDF"
                                   onClick={() => window.open(payslip.payslip_pdf, '_blank')}
                                 >
-                                  📄
+                                  PDF
                                 </button>
                               )}
                             </div>
@@ -806,82 +714,19 @@ const Payroll = () => {
           </div>
         )}
         
-        {/* Compliance Tab */}
-        {activeTab === 'compliance' && (
-          <div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="space-y-6">
-                <div className="bg-white rounded-lg shadow-md">
-                  <div className="px-6 py-4 border-b border-gray-200">
-                    <h5 className="text-lg font-semibold text-gray-900 m-0">⚖️ Statutory Compliance</h5>
-                  </div>
-                  <div className="p-6">
-                    <h6 className="text-gray-900 font-semibold mb-3">📊 PF Compliance</h6>
-                    <div className="mb-4 space-y-1">
-                      <div className="text-gray-600">PF Rate: 12% of Basic Salary</div>
-                      <div className="text-gray-600">Maximum PF Salary: $15,000/month</div>
-                      <div className="text-green-600 font-medium">✅ All employees compliant</div>
-                    </div>
-                    
-                    <h6 className="text-gray-900 font-semibold mb-3">🏥 ESI Compliance</h6>
-                    <div className="mb-4 space-y-1">
-                      <div className="text-gray-600">ESI Rate: 0.75% of Gross Salary</div>
-                      <div className="text-gray-600">ESI Threshold: $21,000/month</div>
-                      <div className="text-green-600 font-medium">✅ Threshold checks active</div>
-                    </div>
-                    
-                    <h6 className="text-gray-900 font-semibold mb-3">💼 Professional Tax</h6>
-                    <div className="space-y-1">
-                      <div className="text-gray-600">State-specific PT slabs applied</div>
-                      <div className="text-gray-600">Monthly deduction as per salary slabs</div>
-                      <div className="text-green-600 font-medium">✅ Auto-calculated</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <div className="space-y-6">
-                <div className="bg-white rounded-lg shadow-md">
-                  <div className="px-6 py-4 border-b border-gray-200">
-                    <h5 className="text-lg font-semibold text-gray-900 m-0">📈 Tax Compliance</h5>
-                  </div>
-                  <div className="p-6">
-                    <h6 className="text-gray-900 font-semibold mb-3">🏛️ Income Tax (TDS)</h6>
-                    <div className="mb-4 space-y-1">
-                      <div className="text-gray-600">New Tax Regime (FY 2024-25)</div>
-                      <div className="text-gray-600">Monthly TDS as per projected annual income</div>
-                      <div className="text-gray-600">Tax slabs: 0%, 5%, 10%, 15%, 20%, 30%</div>
-                    </div>
-                    
-                    <h6 className="text-gray-900 font-semibold mb-3">📊 Form 16 Generation</h6>
-                    <div className="mb-4 space-y-1">
-                      <div className="text-yellow-600 font-medium">⚠️ Available at year end</div>
-                      <div className="text-gray-600">Includes salary certificate</div>
-                      <div className="text-gray-600">Tax deduction summary</div>
-                    </div>
-                    
-                    <button className="bg-gray-400 text-white px-4 py-2 rounded-lg font-medium cursor-not-allowed" disabled>
-                      Generate Tax Reports
-                    </button>
-                  </div>
-                </div>
-                
-                <div className="bg-white rounded-lg shadow-md">
-                  <div className="px-6 py-4 border-b border-gray-200">
-                    <h5 className="text-lg font-semibold text-gray-900 m-0">📋 Audit Trail</h5>
-                  </div>
-                  <div className="p-6 space-y-2">
-                    <div className="text-gray-600">✅ All payroll changes logged</div>
-                    <div className="text-gray-600">✅ Salary revisions tracked</div>
-                    <div className="text-gray-600">✅ Payment status maintained</div>
-                    <div className="text-gray-600">✅ User actions recorded</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
+      {selectedPayslip && <div className="modal-overlay">
+        <div className="modal-content" role="dialog" aria-modal="true" aria-label="Payslip details">
+          <div className="modal-header"><h2>Payslip details</h2><button className="modal-close" aria-label="Close" onClick={() => setSelectedPayslip(null)}>×</button></div>
+          <p>{selectedPayslip.employee_name} · {selectedPayslip.payroll_period}</p>
+          <dl className="workspace-details">
+            <div><dt>Gross pay</dt><dd>{formatCurrency(selectedPayslip.gross_salary)}</dd></div>
+            <div><dt>Deductions</dt><dd>{formatCurrency(selectedPayslip.total_deductions)}</dd></div>
+            <div><dt>Net pay</dt><dd>{formatCurrency(selectedPayslip.net_salary)}</dd></div>
+            <div><dt>Payment status</dt><dd>{selectedPayslip.payment_status?.status || 'Not recorded'}</dd></div>
+          </dl>
+        </div>
+      </div>}
 
       {/* All Modals Container */}
       {(showCreateRun || showSalaryModal || showBonusModal || showReportModal) && (
@@ -890,7 +735,7 @@ const Payroll = () => {
           {showCreateRun && (
           <div className="modal-overlay" onClick={() => setShowCreateRun(false)}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-              <h5 style={{ color: '#2c3e50' }}>Create New Payroll Run</h5>
+              <h5 style={{ color: 'var(--theme-text)' }}>Create New Payroll Run</h5>
               <div style={{ marginTop: '1rem' }}>
                 <div style={{ marginBottom: '1rem' }}>
                   <label>Year:</label>
@@ -917,13 +762,13 @@ const Payroll = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                   <button 
-                    className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium transition-colors" 
+                    className="btn btn-secondary"
                     onClick={() => setShowCreateRun(false)}
                   >
                     Cancel
                   </button>
                   <button 
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:bg-gray-400" 
+                    className="btn btn-secondary"
                     onClick={handleCreatePayrollRun}
                     disabled={loading}
                   >
@@ -939,12 +784,12 @@ const Payroll = () => {
           {showSalaryModal && (
           <div className="modal-overlay" onClick={() => setShowSalaryModal(false)}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '800px', maxHeight: '90vh', overflowY: 'auto' }}>
-              <h5 style={{ color: '#2c3e50' }}>💰 Add Comprehensive Salary Structure</h5>
+              <h5 style={{ color: 'var(--theme-text)' }}>Add salary structure</h5>
               <div style={{ marginTop: '1rem' }}>
                 {/* Basic Information */}
                 <div className="card" style={{ marginBottom: '1rem' }}>
                   <div className="card-header">
-                    <h6 style={{ margin: 0, color: '#2c3e50' }}>Basic Information</h6>
+                    <h6 style={{ margin: 0, color: 'var(--theme-text)' }}>Basic Information</h6>
                   </div>
                   <div className="card-body">
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -1005,7 +850,7 @@ const Payroll = () => {
                 {/* Allowances */}
                 <div className="card" style={{ marginBottom: '1rem' }}>
                   <div className="card-header">
-                    <h6 style={{ margin: 0, color: '#2c3e50' }}>🏠 Allowances</h6>
+                    <h6 style={{ margin: 0, color: 'var(--theme-text)' }}>Allowances</h6>
                   </div>
                   <div className="card-body">
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -1076,7 +921,7 @@ const Payroll = () => {
                 {/* Deductions */}
                 <div className="card" style={{ marginBottom: '1rem' }}>
                   <div className="card-header">
-                    <h6 style={{ margin: 0, color: '#2c3e50' }}>📉 Statutory Deductions</h6>
+                    <h6 style={{ margin: 0, color: 'var(--theme-text)' }}>Statutory Deductions</h6>
                   </div>
                   <div className="card-body">
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
@@ -1129,7 +974,7 @@ const Payroll = () => {
                 {/* Additional Settings */}
                 <div className="card" style={{ marginBottom: '1rem' }}>
                   <div className="card-header">
-                    <h6 style={{ margin: 0, color: '#2c3e50' }}>⚙️ Additional Settings</h6>
+                    <h6 style={{ margin: 0, color: 'var(--theme-text)' }}>Additional Settings</h6>
                   </div>
                   <div className="card-body">
                     <div>
@@ -1141,7 +986,7 @@ const Payroll = () => {
                         />
                         {' '}Eligible for Bonus
                       </label>
-                      <small style={{ display: 'block', color: '#666' }}>
+                      <small style={{ display: 'block', color: 'var(--theme-muted)' }}>
                         Employee can receive festival bonuses and performance bonuses
                       </small>
                     </div>
@@ -1150,7 +995,7 @@ const Payroll = () => {
               </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                   <button 
-                    className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium transition-colors" 
+                    className="btn btn-secondary"
                     onClick={() => {
                       setShowSalaryModal(false);
                       resetSalaryStructureForm();
@@ -1159,7 +1004,7 @@ const Payroll = () => {
                     Cancel
                   </button>
                   <button 
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:bg-gray-400" 
+                    className="btn btn-secondary"
                     onClick={handleCreateSalaryStructure}
                     disabled={loading || !newSalaryStructure.employee || !newSalaryStructure.basic}
                   >
@@ -1174,7 +1019,7 @@ const Payroll = () => {
           {showBonusModal && (
           <div className="modal-overlay" onClick={() => setShowBonusModal(false)}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '600px' }}>
-              <h5 style={{ color: '#2c3e50' }}>🎁 Add Bulk Bonus</h5>
+              <h5 style={{ color: 'var(--theme-text)' }}>Add bonuses</h5>
               <div style={{ marginTop: '1rem' }}>
                 <div style={{ marginBottom: '1rem' }}>
                   <label>Employees:</label>
@@ -1253,13 +1098,13 @@ const Payroll = () => {
                 
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                   <button 
-                    className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium transition-colors" 
+                    className="btn btn-secondary"
                     onClick={() => setShowBonusModal(false)}
                   >
                     Cancel
                   </button>
                   <button 
-                    className="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:bg-gray-400" 
+                    className="btn btn-secondary"
                     onClick={handleBulkBonus}
                     disabled={loading || newBonus.employees.length === 0}
                   >
@@ -1275,22 +1120,12 @@ const Payroll = () => {
           {showReportModal && (
           <div className="modal-overlay" onClick={() => setShowReportModal(false)}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
-              <h5 style={{ color: '#2c3e50' }}>📊 Generate Payroll Report</h5>
+              <h5 style={{ color: 'var(--theme-text)' }}>Export payroll</h5>
               <div style={{ marginTop: '1rem' }}>
                 <div style={{ marginBottom: '1rem' }}>
-                  <label>Report Type:</label>
-                  <select 
-                    className="form-control"
-                    value={reportConfig.type}
-                    onChange={(e) => setReportConfig({...reportConfig, type: e.target.value})}
-                  >
-                    <option value="monthly_summary">Monthly Payroll Summary</option>
-                    <option value="employee_wise">Employee-wise Report</option>
-                    <option value="department_wise">Department-wise Report</option>
-                    <option value="statutory_summary">Statutory Deductions Summary</option>
-                  </select>
+                  <p>Export recorded payslips for the selected month.</p>
                 </div>
-                
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div>
                     <label>Month:</label>
@@ -1330,13 +1165,13 @@ const Payroll = () => {
                 
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                   <button 
-                    className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium transition-colors" 
+                    className="btn btn-secondary"
                     onClick={() => setShowReportModal(false)}
                   >
                     Cancel
                   </button>
                   <button 
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:bg-gray-400" 
+                    className="btn btn-secondary"
                     onClick={generateReport}
                     disabled={loading}
                   >
@@ -1350,37 +1185,7 @@ const Payroll = () => {
         </div>
       )}
 
-      <style jsx>{`
-        .modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-        }
-        .modal-content {
-          background: white;
-          padding: 1.5rem;
-          border-radius: 8px;
-          min-width: 500px;
-          max-width: 800px;
-          max-height: 80vh;
-          overflow-y: auto;
-          color: #374151;
-        }
-        .modal-content label {
-          color: #374151;
-          font-weight: 500;
-        }
-        .modal-content small {
-          color: #6b7280 !important;
-        }
-      `}</style>
+
     </div>
   );
 };

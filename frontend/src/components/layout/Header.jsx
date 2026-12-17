@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from '@headlessui/react';
-import { BellIcon, UserCircleIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+import { BellIcon, SparklesIcon, UserCircleIcon, Cog6ToothIcon, ArrowRightOnRectangleIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import LogoutButton from '../auth/LogoutButton';
 import api from '../../services/api';
 
 const Header = ({ branding }) => {
   const { user } = useSelector((state) => state.auth);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const prefix = user?.role === 'ADMIN_HR' ? '/hr' : user?.role === 'MANAGER' ? '/manager' : '/employee';
+  const section = pathname.split('/')[2];
+  const assistUrl = `${prefix}/assist${section && section !== 'assist' ? `?workspace=${encodeURIComponent(section)}` : ''}`;
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const loadNotifications = async () => {
@@ -30,7 +34,8 @@ const Header = ({ branding }) => {
       const base = user.role === 'ADMIN_HR' ? '/hr' : user.role === 'MANAGER' ? '/manager' : '/employee';
       const section = item.title?.startsWith('Attendance correction') ? 'attendance-history'
         : item.notification_type === 'TASK_ASSIGNED' || item.notification_type === 'PROJECT_UPDATE' ? 'tasks'
-        : item.notification_type === 'LEAVE_REQUEST' ? 'leaves' : null;
+        : item.notification_type === 'LEAVE_REQUEST' ? 'leaves'
+        : item.title?.startsWith('Scheduled report') && user.role === 'ADMIN_HR' ? 'reports?tab=scheduled' : null;
       if (section) navigate(`${base}/${section}`);
     }
     catch { /* The API client shows the error. */ }
@@ -67,6 +72,9 @@ const Header = ({ branding }) => {
                 </Menu.Items>
               </Menu>
 
+              <Link to={assistUrl} className="notification-btn header-assist" aria-label="OptiCore Assist" title="OptiCore Assist">
+                <SparklesIcon className="h-6 w-6" />
+              </Link>
               <Menu as="div" className="account-menu">
               <Menu.Button className="user-profile-section account-trigger" aria-label="Account menu">
                 <div className="user-avatar-circle">

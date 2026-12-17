@@ -2,6 +2,7 @@ import React, { createContext, useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Header from './Header';
 import Sidebar from './Sidebar';
+import PageMetrics from './PageMetrics';
 import './Layout.css';
 import api from '../../services/api';
 
@@ -61,6 +62,7 @@ const Layout = () => {
         <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />
         <main className="main-content">
           <Outlet />
+          <PageMetrics />
         </main>
       </div>
     </div>

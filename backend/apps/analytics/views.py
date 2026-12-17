@@ -3,8 +3,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import viewsets, status
 from django.core.files.base import ContentFile
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
+from rest_framework.reverse import reverse
 from django.db.models import Count, Sum, Avg
 from apps.analytics.models import ScheduledReport
 from apps.analytics.serializers import ScheduledReportSerializer
@@ -102,6 +103,23 @@ class ScheduledReportViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
+    def perform_update(self, serializer):
+        reschedule = {'is_active', 'schedule_type', 'day_of_week', 'day_of_month', 'time_of_day'}
+        if reschedule.intersection(serializer.validated_data):
+            serializer.save(next_run_at=None)
+        else:
+            serializer.save()
+
+    @action(detail=True, methods=['get'])
+    def download(self, request, pk=None):
+        report = self.get_object()
+        try:
+            if report.last_report_file:
+                return FileResponse(report.last_report_file.open('rb'), as_attachment=True)
+        except FileNotFoundError:
+            pass
+        return Response({'detail': 'No generated report is available.'}, status=404)
+
     @action(detail=True, methods=['post'])
     def run_now(self, request, pk=None):
         report = self.get_object()
@@ -116,12 +134,12 @@ class ScheduledReportViewSet(viewsets.ModelViewSet):
         report.last_run_at = timezone.now()
         report.last_status = 'success'
         report.last_message = 'Report generated successfully'
-        report.next_run_at = report.compute_next_run(timezone.now())
+        report.next_run_at = report.compute_next_run(timezone.now()) if report.is_active else None
         report.save()
 
         report_url = None
         if report.last_report_file:
-            report_url = request.build_absolute_uri(report.last_report_file.url)
+            report_url = reverse('scheduled-reports-download', args=[report.pk], request=request)
 
         Notification.objects.create(
             recipient=report.owner,

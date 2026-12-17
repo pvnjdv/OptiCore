@@ -1,9 +1,11 @@
 from django.urls import path
 from . import message_views, views
+from .page_metrics import page_metrics
 
 app_name = 'ai'
 
 urlpatterns = [
+    path('page-metrics/', page_metrics),
     path('directory/', message_views.people_directory),
     path('message-threads/', message_views.threads),
     path('message-threads/<int:pk>/', message_views.thread_messages),

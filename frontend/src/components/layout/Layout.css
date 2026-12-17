@@ -626,3 +626,10 @@
 .theme-color input[type='color'] { width: 2.75rem; height: 2.4rem; flex: 0 0 2.75rem; padding: .15rem; border: 1px solid var(--theme-border); border-radius: 5px; background: transparent; cursor: pointer; }
 .theme-color input.theme-hex { min-width: 0; width: 100%; height: 2.4rem; flex: 1; padding: .45rem .55rem; cursor: text; }
 .branding-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.header-assist { display: inline-flex; align-items: center; justify-content: center; }
+.workspace-page-metrics { margin-top: 1rem; padding: 1rem; background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: 10px; }
+.workspace-page-metrics h2 { font-weight: 650; }
+.workspace-page-metrics dl { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: .65rem; }
+.workspace-page-metrics dt { color: var(--theme-muted); font-size: .85rem; }
+.workspace-page-metrics dd { margin-top: .25rem; font-size: 1.2rem; font-weight: 650; }

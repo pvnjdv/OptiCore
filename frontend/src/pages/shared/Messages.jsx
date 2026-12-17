@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import api from '../../services/api';
-import './Assist.css';
+import ChatComposer from './ChatComposer';
 import './Messages.css';
 
 const threadUrl = '/ai/message-threads/';
@@ -179,11 +179,8 @@ export default function Messages() {
           })}
           {busy && kind === 'agents' && <p role="status">Waiting for the agent…</p>}
         </div>
-        <form className="message-compose assist-compose" onSubmit={send}>
-          <textarea id="assist-question" rows={2} maxLength={2000} aria-label="Message"
-            value={draft} onChange={event => setDraft(event.target.value)} placeholder="Write a message…" />
-          <button className="btn btn-primary" disabled={busy || !draft.trim()}>Send</button>
-        </form>
+        <ChatComposer className="message-compose" value={draft} onChange={setDraft}
+          onSubmit={send} disabled={busy} />
       </div> : <div className="message-empty">Select a conversation or search to start one.</div>}
     </div>
   </section>;

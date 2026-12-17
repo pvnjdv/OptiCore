@@ -1,0 +1,10 @@
+.workspace-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.workspace-tabs .btn[aria-pressed='true'] { background: var(--theme-primary); color: var(--theme-on-primary); }
+.workspace-panel, .workspace-note { background: var(--theme-surface); color: var(--theme-text); border: 1px solid var(--theme-border); border-radius: 10px; }
+.workspace-note { padding: .75rem 1rem; margin-bottom: 1rem; }
+.workspace-details { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); margin-top: 1rem; }
+.workspace-details dd { font-weight: 650; margin-top: .3rem; }
+.workspace-page .modal-content { background: var(--theme-surface); color: var(--theme-text); width: min(760px, calc(100vw - 2rem)); max-height: 86vh; overflow: auto; }
+.workspace-page .table th { background: var(--theme-background); color: var(--theme-text); }
+.workspace-page .badge { background: var(--theme-background); color: var(--theme-text); border: 1px solid var(--theme-border); }
+.workspace-page .workspace-panel { border-color: var(--theme-border); }

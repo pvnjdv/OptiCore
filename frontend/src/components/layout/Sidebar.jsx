@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import api from '../../services/api';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -12,7 +11,6 @@ import {
   ClipboardDocumentListIcon,
   BeakerIcon,
   CalendarDaysIcon,
-  ChatBubbleLeftRightIcon,
   EnvelopeIcon,
   CommandLineIcon,
   Cog6ToothIcon,
@@ -24,13 +22,6 @@ import '../../styles/enhanced-sidebar.css';
 const Sidebar = ({ collapsed, onToggle }) => {
   const location = useLocation();
   const { user } = useSelector((state) => state.auth);
-
-  const [agentName, setAgentName] = useState('OptiCore Assist');
-  useEffect(() => {
-    const load = () => api.get('/ai/settings/').then(data => setAgentName(data.name)).catch(() => {});
-    load(); window.addEventListener('agent-name-updated', load);
-    return () => window.removeEventListener('agent-name-updated', load);
-  }, [user?.id]);
 
   // Get menu items based on user role
   const getMenuItems = () => {
@@ -69,10 +60,12 @@ const Sidebar = ({ collapsed, onToggle }) => {
   };
 
   const prefix = user?.role === 'ADMIN_HR' ? '/hr' : user?.role === 'MANAGER' ? '/manager' : '/employee';
+  const [dashboard, ...roleItems] = getMenuItems();
   const menuItems = [
-    ...getMenuItems(),
+    dashboard,
     { path: `${prefix}/messages`, label: 'Messages', icon: EnvelopeIcon },
     { path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon },
+    ...roleItems,
   ];
 
   const isActive = (path) => {
@@ -98,7 +91,6 @@ const Sidebar = ({ collapsed, onToggle }) => {
           })}
         </ul>
       </nav>
-      <div className={`sidebar-assist nav-item ${isActive(`${prefix}/assist`) ? 'active' : ''}`}><Link to={`${prefix}/assist`} className="nav-link" title={collapsed ? agentName : undefined} aria-label={agentName}><span className="nav-icon"><ChatBubbleLeftRightIcon className="w-5 h-5" /></span><span className="nav-label">{agentName}</span></Link></div>
       <div className="sidebar-footer">
         {user && (
           <div className={`nav-item ${isActive(user.role === 'ADMIN_HR' ? '/hr/settings' : user.role === 'MANAGER' ? '/manager/settings' : '/employee/settings') ? 'active' : ''}`}>

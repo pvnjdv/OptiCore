@@ -43,6 +43,7 @@ if settings.DEBUG:
     # Legacy employee documents in MEDIA_ROOT must only be served through the API.
     def private_document(request, path):
         raise Http404
-    urlpatterns += [path('media/employee_documents/<path:path>', private_document)]
+    urlpatterns += [path('media/employee_documents/<path:path>', private_document),
+                    path('media/reports/<path:path>', private_document)]
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from django.core.files.base import ContentFile
+from django.urls import reverse
 from apps.analytics.models import ScheduledReport
 from apps.analytics.reporting import generate_report_bytes
 from apps.analytics.views import get_user_permissions
@@ -35,7 +36,7 @@ class Command(BaseCommand):
                     title=f"Scheduled report ready: {report.name}",
                     message=f"Your {report.report_type} report is ready.",
                     notification_type='INFO',
-                    action_url=report.last_report_file.url if report.last_report_file else None
+                    action_url=reverse('scheduled-reports-download', args=[report.pk])
                 )
             except Exception as exc:
                 report.last_run_at = now

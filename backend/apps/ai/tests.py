@@ -167,3 +167,12 @@ class AssistantTests(TestCase):
         self.assertEqual(result['tasks'], [])
         result = AgentNetwork(self.worker.user).ask_coworker_agent(self.outsider.user_id, 'tasks')
         self.assertEqual(result['visible_record_count'], 0)
+
+    def test_page_metrics_use_the_requesters_workspace_scope(self):
+        Task.objects.update(status='COMPLETED')
+        url = '/api/v1/ai/page-metrics/?section=tasks'
+        for user, expected in ((self.admin, 2), (self.manager.user, 1), (self.worker.user, 1)):
+            self.client.force_authenticate(user)
+            records = self.client.get(url).data
+            counts = {item['label']: item['value'] for item in records}
+            self.assertEqual(counts['Completed tasks'], expected)

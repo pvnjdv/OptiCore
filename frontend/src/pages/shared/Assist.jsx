@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowUpIcon, ChatBubbleLeftRightIcon, ClockIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { ChatBubbleLeftRightIcon, ClockIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
+import ChatComposer from './ChatComposer';
 import './Assist.css';
 
 function AssistantResponse({ text, animate, onProgress }) {
@@ -33,6 +34,20 @@ function AssistantResponse({ text, animate, onProgress }) {
 
 export default function Assist() {
   const [params] = useSearchParams();
+  const workspace = params.get('workspace');
+  const suggestions = {
+    payroll: ['Summarize recorded payroll runs', 'Show recent payslips'],
+    reports: ['Summarize scheduled report activity', 'Draft a workspace report'],
+    performance: ['Summarize goal progress', 'Show recorded review results'],
+    employees: ['Summarize the employee directory', 'Show onboarding progress'],
+    tasks: ['Show overdue tasks', 'Summarize project status'],
+    leaves: ['Show pending leave', 'Summarize leave requests'],
+    'attendance-history': ['Summarize attendance today', 'Show recent attendance corrections'],
+    calendar: ['List upcoming holidays', 'Show recorded leave dates'],
+    departments: ['List departments', 'Summarize employees by department'],
+    documents: ['List my document records', 'Show document expiry dates'],
+    payslip: ['Summarize my recorded payslips', 'Show my latest payslip'],
+  }[workspace] || ['Summarize my tasks', 'Show pending leave', 'Attendance today', 'Draft a workspace report', 'Whose agent are you?'];
   const [agent, setAgent] = useState(null);
   const [chats, setChats] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -60,7 +75,7 @@ export default function Assist() {
         const [settings, list] = await Promise.all([api.get('/ai/settings/'), api.get('/ai/conversations/')]);
         if (!alive) return;
         setAgent(settings); setChats(list);
-        if (list.length && !params.get('prompt')) {
+        if (list.length && !params.get('prompt') && !workspace) {
           const chat = await api.get(`/ai/conversations/${list[0].id}/`);
           if (alive) { setActiveId(chat.id); setMessages(chat.messages); }
         }
@@ -168,9 +183,13 @@ export default function Assist() {
       </div>
     </header>
     <div className="assist-conversation" ref={conversation} role="log" aria-live="polite">
-      {!messages.length && !busy && !loading && <div className="assist-welcome"><ChatBubbleLeftRightIcon /><h2>How can I help?</h2><p>Ask a question or explore your workspace.</p><div className="assist-suggestions">{['Summarize my tasks', 'Show pending leave', 'Attendance today', 'Draft a workspace report', 'Whose agent are you?'].map(text => <button type="button" key={text} onClick={() => { setQuery(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
+      {!messages.length && !busy && !loading && <div className="assist-welcome"><ChatBubbleLeftRightIcon /><h2>How can I help?</h2><p>Ask a question or explore your workspace.</p><div className="assist-suggestions">{suggestions.map(text => <button type="button" key={text} onClick={() => { setQuery(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
       <div className="assist-messages">{messages.map(m => <React.Fragment key={m.id}><div className="assist-message-user"><div>{m.message}</div></div><article className="assist-message-agent"><strong>{agent?.name || 'OptiCore Assist'}</strong><AssistantResponse text={m.response} animate={m.animate} onProgress={followResponse} /><div className="assist-sources">{m.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div></article></React.Fragment>)}{busy && <><div className="assist-message-user"><div>{pending}</div></div><p className="assist-thinking" role="status">Thinking…</p></>}</div>
     </div>
-    <div className="assist-compose-wrap">{error && <p className="assist-error" role="alert">{error}</p>}<form className="assist-compose" onSubmit={send}><label className="sr-only" htmlFor="assist-question">Message your assistant</label><textarea ref={input} id="assist-question" required maxLength={2000} rows={2} placeholder={`Message ${agent?.name || 'OptiCore Assist'}…`} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }} /><button type="submit" className="assist-send" disabled={busy || loading || !query.trim()} aria-label="Send message"><ArrowUpIcon /></button></form></div>
+    <div className="assist-compose-wrap">
+      {error && <p className="assist-error" role="alert">{error}</p>}
+      <ChatComposer inputRef={input} value={query} onChange={setQuery} onSubmit={send}
+        disabled={busy || loading} placeholder={`Message ${agent?.name || 'OptiCore Assist'}…`} />
+    </div>
   </section>;
 }

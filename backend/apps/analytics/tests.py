@@ -32,6 +32,9 @@ class ReportTests(TestCase):
 
     def test_admin_can_create_and_run_schedule(self):
         user = User.objects.create_user(email='hr@example.com', password='password', role='ADMIN_HR')
+        employee = User.objects.create_user(email='worker@example.com', password='password')
+        Employee.objects.create(user=employee, employee_id='REPORT01', position='Engineer',
+                                hire_date=timezone.localdate(), salary=1000)
         client = APIClient()
         client.force_authenticate(user=user)
         with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
@@ -42,7 +45,15 @@ class ReportTests(TestCase):
             self.assertEqual(created.status_code, 201, created.data)
             response = client.post(f"/api/v1/analytics/scheduled-reports/{created.data['id']}/run_now/")
             self.assertEqual(response.status_code, 200, response.data)
-            self.assertTrue(response.data['file'])
+            url = f"/api/v1/analytics/scheduled-reports/{created.data['id']}/download/"
+            self.assertTrue(response.data['file'].endswith(url))
+            downloaded = client.get(url)
+            self.assertEqual(downloaded.status_code, 200)
+            self.assertIn('attachment', downloaded['Content-Disposition'])
+            self.assertIn(b'worker@example.com', b''.join(downloaded.streaming_content))
+
+            client.force_authenticate(user=employee)
+            self.assertEqual(client.get(url).status_code, 403)
 
     def test_attendance_thresholds_are_configurable(self):
         settings = AttendanceSettings.get_settings()

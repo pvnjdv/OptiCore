@@ -52,7 +52,6 @@ const Employees = () => {
       } else {
         setError(`Failed to fetch employees data: ${err.message}`);
       }
-      setEmployees([]);
     } finally {
       setLoading(false);
     }
@@ -196,33 +195,12 @@ const Employees = () => {
     setShowDocsModal(true);
   };
 
-  if (loading) {
-    return (
-      <div>
-        <div className="page-header">
-          <h1 className="page-title">Employee Management</h1>
-          <button className="btn btn-primary">Add New Employee</button>
-        </div>
-        <div className="page-content">
-          <div className="card">
-            <div className="card-header">All Employees</div>
-            <div className="card-body">
-              <div className="loading-spinner" style={{ textAlign: 'center', padding: '2rem' }}>
-                Loading employees...
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div>
       <div className="page-header">
         <h1 className="page-title">Employee Management</h1>
         <div className="admin-page-actions">
-        <button className="btn btn-secondary" onClick={fetchEmployees}>Refresh</button>
+        <button className="btn btn-secondary" onClick={() => fetchEmployees()}>Refresh</button>
         <button className="btn btn-primary" onClick={handleAddEmployee}>
           Add New Employee
         </button>
@@ -230,6 +208,7 @@ const Employees = () => {
       </div>
       <div className="page-content">
         <div className="card">
+          {loading && <p className="px-4 py-2" role="status">Loading employees…</p>}
           <div className="card-header">
             All Employees ({filteredEmployees.length} of {employees.length})
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
