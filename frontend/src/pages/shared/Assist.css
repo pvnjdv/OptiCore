@@ -23,3 +23,8 @@
 .assist-send svg { width: 20px; height: 20px; }
 .assist-caption { text-align: center; margin-top: .5rem; }
 @media (max-width: 768px) { .assist-header, .assist-conversation { padding: 1rem; } .assist-compose-wrap { padding: .5rem 1rem .75rem; } .assist-message-user > div { max-width: 95%; } }
+.assist-thinking { color: var(--theme-muted); font-size: .85rem; }
+.assist-steps { margin-top: .75rem; color: var(--theme-muted); font-size: .8rem; }
+.assist-steps summary { cursor: pointer; }
+.assist-steps ol { padding-left: 1.25rem; list-style: decimal; }
+.assist-send:disabled { opacity: .45; cursor: not-allowed; }
