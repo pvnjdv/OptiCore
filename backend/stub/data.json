@@ -1,5 +1,47 @@
 {
   "on_leave_today": ["EMP004", "EMP008", "EMP012", "EMP028", "EMP036"],
+  "manager_scenarios": {
+    "MGR001": {
+      "goal": "Improve release readiness",
+      "goal_description": "Complete regression checks, document the rollout, and publish the support handoff.",
+      "previous_review": "Documented the release checklist and identified gaps in regression coverage.",
+      "recent_review": "Completed the first rollout checks. Follow up on deployment failures before the next release.",
+      "task_update": "The rollout checklist is updated and the regression results are ready for review.",
+      "blocker": "The staging environment needs a refreshed test dataset before the remaining checks can run."
+    },
+    "MGR002": {
+      "goal": "Validate design system adoption",
+      "goal_description": "Audit the main flows, confirm accessibility checks, and document issues for the next release.",
+      "previous_review": "Reviewed component usage and captured feedback from the product team.",
+      "recent_review": "Verified the main flows. Accessibility findings and component usage notes are ready to share.",
+      "task_update": "The component audit is available. The next step is to review the accessibility findings.",
+      "blocker": "Two keyboard navigation issues need engineering review before the component rollout."
+    },
+    "MGR003": {
+      "goal": "Reduce operations handoff delays",
+      "goal_description": "Map handoffs, measure current turnaround, and document the revised process.",
+      "previous_review": "Mapped recurring handoffs and collected a baseline for turnaround time.",
+      "recent_review": "Tested the revised handoff with the team. Confirm who owns the remaining exceptions.",
+      "task_update": "The handoff checklist was tested and turnaround measurements were recorded.",
+      "blocker": "The exception queue still needs an owner before the revised handoff can go live."
+    },
+    "MGR004": {
+      "goal": "Improve customer onboarding handoffs",
+      "goal_description": "Review onboarding cases, update the handoff checklist, and document open follow-ups.",
+      "previous_review": "Reviewed onboarding cases and identified missing information in account handoffs.",
+      "recent_review": "Published the revised handoff checklist. Review the remaining customer follow-ups in the next check-in.",
+      "task_update": "The onboarding checklist is updated and the remaining follow-ups are documented.",
+      "blocker": "The account owner needs to confirm training dates before onboarding can be completed."
+    },
+    "MGR005": {
+      "goal": "Improve monthly close readiness",
+      "goal_description": "Reconcile source records, document exceptions, and complete the review checklist.",
+      "previous_review": "Reconciled the initial source files and logged unresolved exceptions.",
+      "recent_review": "Completed the latest reconciliation. Confirm supporting evidence for the remaining exceptions.",
+      "task_update": "The reconciliation is ready for review and the open exceptions are documented.",
+      "blocker": "Supporting invoices are missing for two entries in the reconciliation."
+    }
+  },
   "performance_model_inputs": {
     "employee@opticore.test": {
       "experience": 2.8,

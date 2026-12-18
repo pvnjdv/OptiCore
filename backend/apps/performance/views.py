@@ -170,22 +170,25 @@ def sample_performance_indicators(request):
     sample_staff = [*data.get('employees', []), *data.get('managers', [])]
     employee_ids = {entry['email'].lower(): entry['employee_id'] for entry in sample_staff}
     matched = []
-    for employee in Employee.objects.filter(status='ACTIVE', user__email__in=profiles).select_related('user'):
+    for employee in Employee.objects.filter(status='ACTIVE', user__email__in=profiles).select_related('user', 'department'):
         email = employee.user.email.lower()
         if employee.employee_id != employee_ids.get(email):
             continue
         inputs = PerformancePredictionInputSerializer(data=profiles[email])
         if not inputs.is_valid():
             raise PredictionUnavailable('A sample performance profile has invalid inputs.')
-        matched.append((employee.pk, inputs.validated_data))
+        matched.append((employee, inputs.validated_data))
 
     results = predict([inputs for _, inputs in matched]) if matched else []
     indicators = []
-    for (employee_id, _), result in zip(matched, results):
+    for (employee, _), result in zip(matched, results):
         score = result['predicted_performance_score']
         needs_review = score < FOLLOW_UP_SCORE
         indicators.append({
-            'employee_id': employee_id,
+            'employee_id': employee.pk,
+            'employee_code': employee.employee_id,
+            'name': employee.user.get_full_name() or employee.employee_id,
+            'department': employee.department.name if employee.department_id else '',
             'score': score,
             'needs_review': needs_review,
             'label': 'Poor performance' if needs_review else result['performance_level'].capitalize(),

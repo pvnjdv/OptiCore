@@ -13,6 +13,8 @@ The dataset includes five departments, five managers, 39 employees and ten proje
 
 A fresh sample load shows 39 present and five on approved leave for the day the loader runs. The `on_leave_today` list identifies the five sample profiles on leave. Reloading preserves existing attendance records and leave decisions.
 
+Each of the five managers has direct reports with a department-specific goal and progress, two completed months of review history, a current draft review to follow up, and task activity on active projects. The manager pages also show team leave and attendance corrections. These scenarios use the `manager_scenarios` entries and add records while preserving existing goals and reviews.
+
 Loading is additive: it preserves existing sample records and changed passwords. Dates for new scenarios are relative to the day the loader runs, so loading on a later day can add new historical or leave records. Existing records are not reset to their original state.
 
 The loader applies migrations before adding data. Sample document uploads and task attachments are stored under this folder and ignored by Git. In the normal database, run `python manage.py migrate` after updating the application; new private uploads are stored under `backend/private_uploads/` and should be included in backups.

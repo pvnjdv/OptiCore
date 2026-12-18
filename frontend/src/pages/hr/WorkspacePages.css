@@ -8,3 +8,7 @@
 .workspace-page .table th { background: var(--theme-background); color: var(--theme-text); }
 .workspace-page .badge { background: var(--theme-background); color: var(--theme-text); border: 1px solid var(--theme-border); }
 .workspace-page .workspace-panel { border-color: var(--theme-border); }
+.workspace-report-actions, .workspace-report-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.workspace-report-actions { justify-content: flex-end; }
+.workspace-report-controls { margin: 1rem 0; }
+.workspace-report-controls .form-group { flex: 1 1 12rem; margin: 0; }

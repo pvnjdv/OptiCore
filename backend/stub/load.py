@@ -80,6 +80,13 @@ def main():
                     for i, item in enumerate(data['managers'])}
         employees = [person(item, 'EMPLOYEE', managers[item['manager']], i)
                      for i, item in enumerate(data['employees'])]
+        from team_scenarios import seed_team_progress, seed_team_task_update
+        manager_scenarios = data.get('manager_scenarios', {})
+        teams = {manager.pk: [] for manager in managers.values()}
+        for employee in employees:
+            if employee.manager_id in teams:
+                teams[employee.manager_id].append(employee)
+        team_positions = {employee.pk: index for team in teams.values() for index, employee in enumerate(team)}
         for employee in [*managers.values(), *employees]:
             for category, value in [('position', employee.position), ('city', employee.address)]:
                 if value and len(value) <= 100:
@@ -102,17 +109,19 @@ def main():
                 'start_date': today - timezone.timedelta(days=30 + 7 * project_index),
                 'end_date': today + timezone.timedelta(days=60), 'budget': Decimal('125000'),
             })
-            team = [employee for employee in employees if employee.manager_id == manager.id]
-            for index, employee in enumerate(team):
+            scenario = manager_scenarios.get(manager.employee_id)
+            for index, employee in enumerate(teams[manager.pk]):
                 ProjectMember.objects.get_or_create(project=project, employee=employee)
                 state = 'COMPLETED' if project.status == 'COMPLETED' else task_statuses[(index + project_index) % 4]
-                Task.objects.get_or_create(project=project, assigned_to=employee,
+                task, _ = Task.objects.get_or_create(project=project, assigned_to=employee,
                     title=f'{item["name"]}: work item {index + 1}', defaults={
                         'created_by': manager, 'status': state, 'priority': priorities[index % 4],
                         'description': 'Project work item.',
                         'due_date': today + timezone.timedelta(days=(index - 3) * 3),
                         'estimated_hours': 8 + index,
                     })
+                if scenario and project.status == 'IN_PROGRESS' and index < 4:
+                    seed_team_task_update(task, scenario)
 
         sample_leave_today = set(data.get('on_leave_today', []))
         already_on_leave = set(LeaveRequest.objects.filter(
@@ -165,7 +174,10 @@ def main():
                 'target_value': 100, 'progress_value': [0, 30, 65, 100][index % 4], 'unit': '%',
                 'status': goal_state, 'due_date': today + timezone.timedelta(days=45),
             })
-            if index % 3 == 0:
+            scenario = manager_scenarios.get(employee.manager.employee_id) if employee.manager_id else None
+            if scenario and employee.pk in team_positions:
+                seed_team_progress(employee, team_positions[employee.pk], scenario, today)
+            elif employee.manager_id and index % 3 == 0:
                 Review.objects.get_or_create(employee=employee.user, reviewer=employee.manager.user,
                     review_type='MANAGER', period_start=today - timezone.timedelta(days=90), period_end=today,
                     defaults={'summary': 'Quarterly performance review.', 'overall_rating': 3 + index % 3,
@@ -180,7 +192,7 @@ def main():
             Holiday.objects.get_or_create(date=today + timezone.timedelta(days=offset), country='', defaults={'name': name})
         correction_date = today - timezone.timedelta(days=2)
         correction_start = timezone.make_aware(timezone.datetime.combine(correction_date, timezone.datetime.min.time())) + timezone.timedelta(hours=9)
-        for employee in employees[::10]:
+        for employee in [team[0] for team in teams.values() if team]:
             AttendanceCorrection.objects.get_or_create(employee=employee, date=correction_date,
                 reason='Attendance correction request', defaults={'proposed_clock_in': correction_start,
                     'proposed_clock_out': correction_start + timezone.timedelta(hours=8)})

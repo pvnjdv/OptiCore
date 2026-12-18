@@ -60,8 +60,10 @@ class SamplePerformanceTests(TestCase):
         self.assertEqual(set(data['performance_model_inputs']), set(seeded))
         self.assertEqual({indicator['label'] for indicator in by_employee.values()},
                          {'Poor performance', 'Average', 'Above average', 'Excellent'})
-        self.assertEqual(by_employee[employee.pk],
-                         {'employee_id': employee.pk, 'score': score, 'needs_review': True, 'label': 'Poor performance'})
+        self.assertEqual(by_employee[employee.pk], {
+            'employee_id': employee.pk, 'employee_code': employee.employee_id, 'name': employee.employee_id,
+            'department': '', 'score': score, 'needs_review': True, 'label': 'Poor performance',
+        })
         self.assertLess(score, batch.data['threshold'])
         excellent = by_employee[excellent_employee.pk]
         self.assertEqual(excellent['label'], 'Excellent')
