@@ -11,6 +11,8 @@ The sample database and this folder can be removed after disabling sample mode. 
 
 The dataset includes five departments, five managers, 39 employees and ten projects. It includes tasks with different priorities, statuses and due dates; attendance history; pending, approved, rejected and cancelled leave; goals and reviews; notifications; and sample payslips. Additional manager accounts are `manager2@opticore.test` through `manager5@opticore.test`; employee accounts continue from `employee2@opticore.test` through `employee39@opticore.test`.
 
+A fresh sample load shows 39 present and five on approved leave for the day the loader runs. The `on_leave_today` list identifies the five sample profiles on leave. Reloading preserves existing attendance records and leave decisions.
+
 Loading is additive: it preserves existing sample records and changed passwords. Dates for new scenarios are relative to the day the loader runs, so loading on a later day can add new historical or leave records. Existing records are not reset to their original state.
 
 The loader applies migrations before adding data. Sample document uploads and task attachments are stored under this folder and ignored by Git. In the normal database, run `python manage.py migrate` after updating the application; new private uploads are stored under `backend/private_uploads/` and should be included in backups.

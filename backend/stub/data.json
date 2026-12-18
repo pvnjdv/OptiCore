@@ -1,4 +1,5 @@
 {
+  "on_leave_today": ["EMP004", "EMP008", "EMP012", "EMP028", "EMP036"],
   "performance_model_inputs": {
     "employee@opticore.test": {
       "experience": 2.8,
