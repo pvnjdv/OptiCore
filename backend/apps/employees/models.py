@@ -4,6 +4,7 @@ from PIL import Image
 from .storage import PrivateDocumentStorage
 
 User = get_user_model()
+ACTIVE_EMPLOYMENT = models.Q(status='ACTIVE', user__is_active=True)
 
 
 class Department(models.Model):

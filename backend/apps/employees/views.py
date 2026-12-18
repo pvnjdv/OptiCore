@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.parsers import MultiPartParser, FormParser
-from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
+from .models import ACTIVE_EMPLOYMENT, Employee, Department, EmployeeDocument, OnboardingItem, FormOption
 from .employee_ids import next_employee_id
 from .serializers import (
     EmployeeSerializer, 
@@ -208,8 +208,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return Response({'error': 'User is not an employee'}, status=status.HTTP_400_BAD_REQUEST)
         
         subordinates = Employee.objects.filter(
-            manager=request.user.employee,
-            status='ACTIVE'
+            ACTIVE_EMPLOYMENT, manager=request.user.employee,
         ).select_related('user', 'department')
         
         serializer = self.get_serializer(subordinates, many=True)

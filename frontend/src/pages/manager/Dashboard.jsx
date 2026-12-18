@@ -14,10 +14,17 @@ export default function ManagerDashboard() {
   };
   useEffect(() => { load(); const timer = setInterval(load, 30000); return () => clearInterval(timer); }, []);
   const summary = data?.summary;
+  const daily = summary?.attendance_today;
   const metrics = summary && [
     { label: 'Team members', value: summary.team_members, note: 'Active direct reports' },
-    { label: 'Present today', value: summary.present_today, note: 'Recorded attendance' },
-    { label: 'Pending leave', value: summary.pending_leaves, note: 'Awaiting review' },
+    { label: 'Present today', value: summary.present_today, note: 'Includes late and overtime records' },
+    ...(daily ? [
+      { label: 'On leave today', value: daily.on_leave, note: 'Approved leave' },
+      { label: 'Recorded absent', value: daily.absent, note: 'Attendance marked absent' },
+      { label: 'Partial day', value: daily.partial, note: 'Partial, half-day, or early-out attendance' },
+      { label: 'No record today', value: daily.unrecorded, note: 'No attendance or approved leave' },
+    ] : []),
+    { label: 'Pending leave', value: summary.pending_leaves, note: 'Active team requests awaiting review' },
     { label: 'Active projects', value: summary.active_projects, note: 'In progress' },
     { label: 'Open tasks', value: summary.open_tasks, note: `${summary.completed_tasks} completed` },
   ];

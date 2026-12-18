@@ -5,8 +5,9 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.contrib.auth import get_user_model
 from datetime import timedelta, date
-from apps.employees.models import Employee, Department
+from apps.employees.models import ACTIVE_EMPLOYMENT, Employee, Department
 from apps.attendance.models import AttendanceRecord
+from apps.attendance.summary import PRESENT_STATUSES, daily_attendance
 from apps.leaves.models import LeaveRequest
 from apps.payroll.models import Payslip, PayrollRun
 from apps.projects.models import Task
@@ -28,7 +29,7 @@ class EmployeeDashboardAPIView(APIView):
         return Response({
             'tasks': {'total': tasks.count(), 'pending': tasks.filter(status__in=['TODO', 'IN_PROGRESS']).count(), 'completed': tasks.filter(status='COMPLETED').count()},
             'leave_balance': max(0, allowance - used_days),
-            'present_days': AttendanceRecord.objects.filter(employee__user=request.user, date__year=today.year, date__month=today.month, status__in=['PRESENT', 'LATE', 'OVERTIME']).count(),
+            'present_days': AttendanceRecord.objects.filter(employee__user=request.user, date__year=today.year, date__month=today.month, status__in=PRESENT_STATUSES).count(),
             'unread_notifications': Notification.objects.filter(recipient=request.user, is_read=False).count(),
         })
 
@@ -39,12 +40,14 @@ class ManagerDashboardAPIView(APIView):
     def get(self, request):
         if request.user.role != 'MANAGER':
             return Response({'detail': 'Manager access required.'}, status=403)
-        team = Employee.objects.filter(manager__user=request.user, status='ACTIVE')
+        team = Employee.objects.filter(ACTIVE_EMPLOYMENT, manager__user=request.user)
         today = timezone.localdate()
         tasks = Task.objects.filter(project__manager__user=request.user, assigned_to__in=team)
+        attendance_today = daily_attendance(team, today)
         return Response({
-            'team_members': team.count(),
-            'present_today': AttendanceRecord.objects.filter(employee__in=team, date=today, status__in=['PRESENT', 'LATE', 'OVERTIME']).count(),
+            'team_members': attendance_today['total'],
+            'present_today': attendance_today['present'],
+            'attendance_today': attendance_today,
             'pending_leaves': LeaveRequest.objects.filter(employee__in=team, status='PENDING').count(),
             'active_projects': request.user.employee.managed_projects.filter(status='IN_PROGRESS').count() if hasattr(request.user, 'employee') else 0,
             'open_tasks': tasks.exclude(status__in=['COMPLETED', 'CANCELLED']).count(),

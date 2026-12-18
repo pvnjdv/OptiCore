@@ -23,7 +23,7 @@ const Employees = () => {
   const { user } = useSelector((state) => state.auth);
 
   const filteredEmployees = employees.filter(emp => 
-    showTerminated || emp.status === 'ACTIVE'
+    showTerminated || (emp.status === 'ACTIVE' && emp.user_details?.is_active !== false)
   );
 
   useEffect(() => {
@@ -218,7 +218,7 @@ const Employees = () => {
                   checked={showTerminated}
                   onChange={(e) => setShowTerminated(e.target.checked)}
                 />
-                Show Terminated
+                Include inactive employees
               </label>
             </div>
           </div>

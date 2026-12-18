@@ -11,8 +11,9 @@ from apps.analytics.models import ScheduledReport
 from apps.analytics.serializers import ScheduledReportSerializer
 from apps.analytics.reporting import generate_report_bytes
 from apps.notifications.models import Notification
-from apps.employees.models import Employee, Department
+from apps.employees.models import ACTIVE_EMPLOYMENT, Employee, Department
 from apps.attendance.models import AttendanceRecord
+from apps.attendance.summary import PARTIAL_STATUSES, daily_attendance
 from apps.leaves.models import LeaveRequest
 from apps.payroll.models import Payslip
 from apps.projects.models import Project, Task
@@ -31,13 +32,15 @@ def get_dashboard_analytics(request):
     permissions = getattr(user, 'permissions', get_user_permissions(user))
 
     today = timezone.localdate()
+    attendance_today = daily_attendance(Employee.objects.filter(ACTIVE_EMPLOYMENT), today)
     analytics_data = {
         'employee_stats': get_employee_stats(user, permissions),
         'attendance_trends': get_attendance_trends(user, permissions),
         'leave_analytics': get_leave_analytics(user, permissions),
         'payroll_summary': get_payroll_summary(user, permissions),
         'department_distribution': get_department_distribution(user, permissions),
-        'on_leave_today': LeaveRequest.objects.filter(status='APPROVED', start_date__lte=today, end_date__gte=today).values('employee_id').distinct().count(),
+        'attendance_today': attendance_today,
+        'on_leave_today': attendance_today['on_leave'],
         'task_counts': {'open': Task.objects.exclude(status__in=['COMPLETED', 'CANCELLED']).count(), 'completed': Task.objects.filter(status='COMPLETED').count()},
         'recent_activity': list(Notification.objects.filter(recipient=user).values('id', 'title', 'message', 'created_at')[:10]),
     }
@@ -167,7 +170,7 @@ def get_employee_stats(user, permissions):
 
     return {
         'total_employees': base_queryset.count(),
-        'active_employees': base_queryset.filter(user__is_active=True, status='ACTIVE').count(),
+        'active_employees': base_queryset.filter(ACTIVE_EMPLOYMENT).count(),
         'new_hires_this_month': base_queryset.filter(
             hire_date__year=datetime.now().year,
             hire_date__month=datetime.now().month
@@ -197,10 +200,10 @@ def get_attendance_trends(user, permissions):
         day_records = base_queryset.filter(date=current_date)
         trends.append({
             'date': current_date.isoformat(),
-            'present': day_records.filter(status='PRESENT').count(),
+            'present': day_records.filter(status__in=['PRESENT', 'OVERTIME']).count(),
             'absent': day_records.filter(status='ABSENT').count(),
             'late': day_records.filter(status='LATE').count(),
-            'half_day': day_records.filter(status='HALF_DAY').count()
+            'half_day': day_records.filter(status__in=PARTIAL_STATUSES).count()
         })
         current_date += timedelta(days=1)
 

@@ -22,13 +22,21 @@ export default function HRDashboard() {
     } catch { toast.error('Could not export employees.'); }
   };
   const today = data?.attendance_trends?.at(-1) || {};
-  const attendanceTrend = (data?.attendance_trends || []).map(day => ({ ...day, present: (day.present || 0) + (day.late || 0) }));
+  const daily = data?.attendance_today;
+  const attendanceTrend = (data?.attendance_trends || []).map(day => daily && day.date === today.date
+    ? { ...day, present: daily.present, absent: daily.absent, half_day: daily.partial }
+    : { ...day, present: (day.present || 0) + (day.late || 0) });
   const departments = (data?.department_distribution || []).map(item => ({ name: item.department__name || 'Unassigned', count: item.count }));
   const metrics = data && [
-    { label: 'Active employees', value: data.employee_stats.active_employees, note: 'Active accounts and employment' },
-    { label: 'Present today', value: (today.present || 0) + (today.late || 0), note: 'Present and late records' },
-    { label: 'On leave today', value: data.on_leave_today, note: 'Approved leave' },
-    { label: 'Recorded absent', value: today.absent || 0, note: 'Attendance marked absent' },
+    { label: 'Total employees', value: data.employee_stats.total_employees, note: 'All employee profiles' },
+    { label: 'Active employees', value: daily?.total ?? data.employee_stats.active_employees, note: 'Active profiles with active accounts' },
+    { label: 'Present today', value: daily?.present ?? ((today.present || 0) + (today.late || 0)), note: 'Includes late and overtime records' },
+    { label: 'On leave today', value: daily?.on_leave ?? data.on_leave_today, note: 'Active employees with approved leave' },
+    { label: 'Recorded absent', value: daily?.absent ?? (today.absent || 0), note: 'Attendance marked absent' },
+    ...(daily ? [
+      { label: 'Partial day', value: daily.partial, note: 'Partial, half-day, or early-out attendance' },
+      { label: 'No record today', value: daily.unrecorded, note: 'Active employees without attendance or approved leave' },
+    ] : []),
     { label: 'Pending leave', value: data.leave_analytics.pending, note: 'Requests awaiting review' },
     { label: 'Open tasks', value: data.task_counts.open, note: `${data.task_counts.completed} completed` },
     { label: 'Monthly payroll', value: Number(data.payroll_summary.this_month_amount || 0).toLocaleString(), note: 'Net payslips for this month' },
