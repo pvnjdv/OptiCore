@@ -58,7 +58,7 @@ class PerformancePredictionOutputSerializer(serializers.Serializer):
     Returns predicted performance score and feature importance.
     """
     predicted_performance_score = serializers.FloatField(help_text="Predicted performance score (1-5)")
-    prediction_confidence = serializers.FloatField(help_text="Model confidence (0-1)")
+    prediction_confidence = serializers.FloatField(allow_null=True, help_text="Reserved for calibrated model confidence")
     performance_level = serializers.CharField(help_text="Performance level category")
     top_features = serializers.ListField(
         child=serializers.DictField(),

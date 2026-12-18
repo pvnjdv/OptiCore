@@ -2,7 +2,13 @@
 .employee-performance-page .page-header p, .employee-performance-profile p { color: var(--theme-muted); }
 .employee-performance-refresh { gap: .5rem; }
 .employee-performance-refresh svg { width: 1rem; height: 1rem; }
+.employee-performance-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+.employee-performance-model-status { color: var(--theme-muted); margin-bottom: .85rem; }
+.employee-performance-model-tag { display: inline-block; padding: .1rem .4rem; border-radius: 5px; color: var(--theme-primary); background: color-mix(in srgb, var(--theme-primary) 12%, transparent); font-weight: 650; }
+.employee-performance-person > .employee-performance-model-tag { display: inline-block; margin-top: .25rem; font-size: .72rem; }
 .employee-performance-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.employee-performance-stats.with-model { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.employee-performance-stats.model-counts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
 .employee-performance-stats > div { position: relative; padding: .9rem 1rem; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); min-width: 0; }
 .employee-performance-stats svg { width: 1.15rem; height: 1.15rem; position: absolute; top: .8rem; right: .9rem; color: var(--theme-primary); }
 .employee-performance-stats dt { color: var(--theme-muted); font-size: .8rem; }
@@ -10,6 +16,10 @@
 .employee-performance-stats dd { margin-top: .3rem; font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .employee-performance-stats.compact > div { background: var(--theme-background); padding: .6rem .75rem; }
 .employee-performance-stats.compact dd { font-size: 1rem; }
+.employee-performance-stats .employee-performance-model-tile dt { display: flex; align-items: center; gap: .3rem; }
+.employee-performance-stats .employee-performance-model-tile svg { position: static; width: .9rem; height: .9rem; margin: 0; flex: none; }
+.employee-performance-model-tile dd small { font-size: .75rem; font-weight: 400; }
+.employee-performance-model-tile dd + dd { font-size: .75rem; }
 .employee-performance-layout { display: grid; grid-template-columns: minmax(260px, .72fr) minmax(0, 1.5fr); gap: 1rem; align-items: start; }
 .employee-performance-directory, .employee-performance-profile { border: 1px solid var(--theme-border); background: var(--theme-surface); border-radius: 12px; min-width: 0; }
 .employee-performance-directory > header, .employee-performance-profile > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -48,5 +58,6 @@
 .employee-status { display: inline-block; background: var(--theme-background); border: 1px solid var(--theme-border); border-radius: 99px; font-size: .72rem; padding: .15rem .5rem; text-transform: capitalize; }
 .employee-performance-empty { padding: .65rem .85rem; color: var(--theme-muted); }
 .employee-goal-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .6rem; margin-bottom: .8rem; align-items: end; }
+@media (max-width: 1120px) { .employee-performance-stats.with-model { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .employee-performance-layout { grid-template-columns: 1fr; } .employee-performance-list { max-height: 260px; } }
 @media (max-width: 520px) { .employee-performance-stats { gap: .35rem; } .employee-performance-stats > div { padding: .6rem; } .employee-performance-stats svg { position: static; margin-bottom: .25rem; } .employee-performance-stats:not(.compact) dt { padding: 0; } }

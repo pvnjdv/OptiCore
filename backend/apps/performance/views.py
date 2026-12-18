@@ -1,3 +1,7 @@
+import json
+
+from django.conf import settings
+from django.db import models
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -8,16 +12,12 @@ from .serializers import (
     GoalSerializer, ReviewSerializer, FeedbackSerializer,
     PerformancePredictionInputSerializer, PerformancePredictionOutputSerializer
 )
-from django.db import models
-import joblib
-import os
-import numpy as np
-import pandas as pd
-from pathlib import Path
-from core.permissions import IsManagerOrAbove
+from core.permissions import IsHROrAdmin, IsManagerOrAbove
 from rest_framework.exceptions import PermissionDenied
 from apps.notifications.models import Notification
 from apps.authentication.models import User
+from apps.employees.models import Employee
+from .prediction import FOLLOW_UP_SCORE, HIGH_SCORE, PredictionUnavailable, predict
 
 
 class GoalViewSet(viewsets.ModelViewSet):
@@ -136,161 +136,58 @@ class FeedbackViewSet(viewsets.ModelViewSet):
 
 
 class PerformancePredictionView(APIView):
-    """
-    API endpoint for predicting employee performance scores using ML model.
-    
-    POST /api/v1/performance/predict/
-    
-    Accepts the following features:
-    - experience: Years of experience (0-25)
-    - skill_level: Skill level rating (1-5)
-    - training_hours: Total training hours (0-500)
-    - project_delivery_rate: On-time delivery rate (10-100%)
-    - code_quality_score: Code quality score (20-100)
-    - team_collaboration: Team collaboration rating (1-5)
-    - manager_rating: Manager's rating (1-5)
-    - attendance_rate: Attendance percentage (60-100%)
-    - innovation_score: Innovation ideas (0-20)
-    - customer_satisfaction: Customer satisfaction (1-5)
-    
-    Returns predicted performance score (1-5), confidence, and feature importance.
-    """
-    permission_classes = [IsAuthenticated]
-    
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.model = None
-        self.preprocessor = None
-        self.feature_names = [
-            'Experience', 'SkillLevel', 'TrainingHours', 'ProjectDeliveryRate',
-            'CodeQualityScore', 'TeamCollaboration', 'ManagerRating', 'AttendanceRate',
-            'InnovationScore', 'CustomerSatisfaction'
-        ]
-        self._load_model()
-    
-    def _load_model(self):
-        """Load pre-trained model and preprocessor."""
-        try:
-            model_dir = Path(__file__).parent.parent.parent / 'models'
-            model_path = model_dir / 'best_performance_model.pkl'
-            preprocessor_path = model_dir / 'best_performance_model_preprocessor.pkl'
-            
-            if model_path.exists() and preprocessor_path.exists():
-                self.model = joblib.load(model_path)
-                self.preprocessor = joblib.load(preprocessor_path)
-        except Exception as e:
-            print(f"Error loading model: {str(e)}")
-            self.model = None
-            self.preprocessor = None
-    
+    """Predict a score for supplied sample inputs."""
+
+    permission_classes = [IsHROrAdmin]
+
     def post(self, request):
-        """Predict performance score based on features."""
-        
-        # Validate input
-        input_serializer = PerformancePredictionInputSerializer(data=request.data)
-        if not input_serializer.is_valid():
-            return Response(
-                {'error': 'Invalid input', 'details': input_serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # Check if model is loaded
-        if self.model is None or self.preprocessor is None:
-            return Response(
-                {'error': 'Model not loaded. Please ensure best_performance_model.pkl exists.'},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE
-            )
-        
-        try:
-            data = input_serializer.validated_data
-            
-            # Prepare input dataframe with correct column names
-            input_df = pd.DataFrame({
-                'Experience': [data['experience']],
-                'SkillLevel': [data['skill_level']],
-                'TrainingHours': [data['training_hours']],
-                'ProjectDeliveryRate': [data['project_delivery_rate']],
-                'CodeQualityScore': [data['code_quality_score']],
-                'TeamCollaboration': [data['team_collaboration']],
-                'ManagerRating': [data['manager_rating']],
-                'AttendanceRate': [data['attendance_rate']],
-                'InnovationScore': [data['innovation_score']],
-                'CustomerSatisfaction': [data['customer_satisfaction']],
-            })
-            
-            # Preprocess features
-            X_processed = self.preprocessor.transform(input_df)
-            
-            # Make prediction
-            predicted_score = self.model.predict(X_processed)[0]
-            
-            # Get feature coefficients for importance (if Linear Regression)
-            if hasattr(self.model, 'coef_'):
-                coef = self.model.coef_[0]  # Get coefficients
-                abs_coef = np.abs(coef)
-                feature_importance = abs_coef / abs_coef.sum()
-                
-                # Get top 5 features
-                top_indices = np.argsort(feature_importance)[-5:][::-1]
-                top_features = [
-                    {
-                        'feature': self.feature_names[i],
-                        'importance': float(feature_importance[i]),
-                        'value': float(X_processed[0, i]) if X_processed.shape[1] > 0 else 0
-                    }
-                    for i in top_indices
-                ]
-            else:
-                # For other models, use feature_importances_
-                if hasattr(self.model, 'feature_importances_'):
-                    feature_importance = self.model.feature_importances_
-                    top_indices = np.argsort(feature_importance)[-5:][::-1]
-                    top_features = [
-                        {
-                            'feature': self.feature_names[i],
-                            'importance': float(feature_importance[i]),
-                            'value': float(X_processed[0, i]) if X_processed.shape[1] > 0 else 0
-                        }
-                        for i in top_indices
-                    ]
-                else:
-                    top_features = []
-            
-            # Determine performance level
-            if predicted_score < 2.0:
-                performance_level = "Needs Improvement"
-            elif predicted_score < 3.0:
-                performance_level = "Below Average"
-            elif predicted_score < 3.5:
-                performance_level = "Average"
-            elif predicted_score < 4.5:
-                performance_level = "Above Average"
-            else:
-                performance_level = "Excellent"
-            
-            # Calculate confidence (R² score from model)
-            # For this, we use the training set R² as proxy
-            confidence = min(1.0, abs(predicted_score) / 5.0)  # Normalized confidence
-            
-            # Prepare output
-            output_data = {
-                'predicted_performance_score': float(predicted_score),
-                'prediction_confidence': 0.989,  # High confidence from our model's R² score
-                'performance_level': performance_level,
-                'top_features': top_features,
-                'model_info': {
-                    'model_name': 'Linear Regression',
-                    'test_r2': 0.9892,
-                    'test_mae': 0.1032,
-                    'model_version': '1.0',
-                }
-            }
-            
-            output_serializer = PerformancePredictionOutputSerializer(output_data)
-            return Response(output_serializer.data, status=status.HTTP_200_OK)
-        
-        except Exception as e:
-            return Response(
-                {'error': f'Prediction failed: {str(e)}'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+        if not settings.USE_STUB:
+            raise PermissionDenied('Performance predictions are available only in the sample workspace.')
+        inputs = PerformancePredictionInputSerializer(data=request.data)
+        inputs.is_valid(raise_exception=True)
+        result = predict([inputs.validated_data])[0]
+        return Response(PerformancePredictionOutputSerializer(result).data)
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsHROrAdmin])
+def sample_performance_indicators(request):
+    if request.method == 'GET':
+        return Response({'enabled': settings.USE_STUB})
+    if not settings.USE_STUB:
+        raise PermissionDenied('Performance predictions are available only in the sample workspace.')
+
+    stub_directory = (settings.BASE_DIR / 'stub').resolve()
+    source = (settings.BASE_DIR / settings.STUB_DATA_LINK).resolve()
+    try:
+        if not source.is_relative_to(stub_directory):
+            raise PredictionUnavailable()
+        data = json.loads(source.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        raise PredictionUnavailable('Sample performance inputs are unavailable.') from exc
+
+    profiles = data.get('performance_model_inputs', {})
+    sample_staff = [*data.get('employees', []), *data.get('managers', [])]
+    employee_ids = {entry['email'].lower(): entry['employee_id'] for entry in sample_staff}
+    matched = []
+    for employee in Employee.objects.filter(status='ACTIVE', user__email__in=profiles).select_related('user'):
+        email = employee.user.email.lower()
+        if employee.employee_id != employee_ids.get(email):
+            continue
+        inputs = PerformancePredictionInputSerializer(data=profiles[email])
+        if not inputs.is_valid():
+            raise PredictionUnavailable('A sample performance profile has invalid inputs.')
+        matched.append((employee.pk, inputs.validated_data))
+
+    results = predict([inputs for _, inputs in matched]) if matched else []
+    indicators = []
+    for (employee_id, _), result in zip(matched, results):
+        score = result['predicted_performance_score']
+        needs_review = score < FOLLOW_UP_SCORE
+        indicators.append({
+            'employee_id': employee_id,
+            'score': score,
+            'needs_review': needs_review,
+            'label': 'Poor performance' if needs_review else result['performance_level'].capitalize(),
+        })
+    return Response({'threshold': FOLLOW_UP_SCORE, 'high_threshold': HIGH_SCORE, 'employees': indicators})

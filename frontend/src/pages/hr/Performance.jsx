@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowPathIcon, ChevronRightIcon, ClipboardDocumentListIcon, UsersIcon, StarIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, BeakerIcon, ChevronRightIcon, ClipboardDocumentListIcon, UsersIcon, StarIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import { buildRows, displayStatus, employeeName, ReviewPanel, WorkPanel } from '../shared/PerformanceRecords';
@@ -9,6 +9,7 @@ import './EmployeePerformance.css';
 
 const emptyGoal = { title: '', description: '', target_value: '', unit: '', due_date: '' };
 const panels = { reviews: 'Reviews', work: 'Work', goals: 'Goals' };
+const sampleIndicators = '/performance/sample-indicators/';
 
 function GoalsPanel({ owner }) {
   const [goals, setGoals] = useState(null);
@@ -77,6 +78,10 @@ export default function HRPerformance() {
   const [followUp, setFollowUp] = useState('');
   const [selected, setSelected] = useState(null);
   const [panel, setPanel] = useState('reviews');
+  const [modelEnabled, setModelEnabled] = useState(false);
+  const [modelLoading, setModelLoading] = useState(false);
+  const [modelResult, setModelResult] = useState(null);
+  const [modelError, setModelError] = useState('');
 
   const load = React.useCallback(async () => {
     setRefreshing(true);
@@ -90,35 +95,81 @@ export default function HRPerformance() {
     finally { setRefreshing(false); }
   }, []);
   useEffect(() => { load(); const timer = setInterval(load, 30000); return () => clearInterval(timer); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get(sampleIndicators, { signal: controller.signal })
+      .then(({ enabled }) => setModelEnabled(enabled))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const runModel = async () => {
+    setModelLoading(true);
+    setModelError('');
+    try {
+      const data = await api.post(sampleIndicators);
+      setModelResult({
+        threshold: data.threshold,
+        high_threshold: data.high_threshold,
+        byEmployee: new Map(data.employees.map(item => [item.employee_id, item])),
+      });
+    } catch (requestError) {
+      setModelError(requestError.response?.data?.detail || 'Could not run the sample performance model.');
+    } finally {
+      setModelLoading(false);
+    }
+  };
 
   const rows = useMemo(() => records ? buildRows(records.employees, records.reviews, records.tasks) : [], [records]);
   const departments = [...new Set(rows.map(({ person }) => person.department_name).filter(Boolean))].sort();
   const shown = rows.filter(row => {
     const person = row.person;
+    const estimate = modelResult?.byEmployee.get(person.id);
     const keywords = [employeeName(person), person.employee_id, person.position].join(' ').toLowerCase();
     return keywords.includes(search.trim().toLowerCase())
       && (!department || person.department_name === department)
       && (followUp !== 'overdue' || row.overdue.length)
-      && (followUp !== 'unreviewed' || !row.latest);
+      && (followUp !== 'unreviewed' || !row.latest)
+      && (followUp !== 'low-score' || estimate?.needs_review)
+      && (followUp !== 'high-score' || estimate?.score >= modelResult?.high_threshold);
   });
   const detail = shown.find(row => row.person.id === selected) || shown[0];
+  const detailEstimate = modelResult?.byEmployee.get(detail?.person.id);
+  const estimates = rows.map(row => modelResult?.byEmployee.get(row.person.id)).filter(Boolean);
+  const lowScoreCount = estimates.filter(item => item.needs_review).length;
+  const highScoreCount = modelResult ? estimates.filter(item => item.score >= modelResult.high_threshold).length : 0;
   const summaries = [
     { label: 'Active employees', value: rows.length, icon: UsersIcon },
     { label: 'Employees with ratings', value: rows.filter(row => row.latest).length, icon: StarIcon },
     { label: 'Employees with overdue work', value: rows.filter(row => row.overdue.length).length, icon: ClipboardDocumentListIcon },
+    ...(modelResult ? [
+      { label: 'Low model scores', value: lowScoreCount, icon: BeakerIcon },
+      { label: 'High model scores', value: highScoreCount, icon: BeakerIcon },
+    ] : []),
   ];
 
   return <div className="employee-performance-page">
     <header className="page-header">
       <div><h1 className="page-title">Employee performance</h1><p>Review employee ratings, feedback, and work delivery.</p></div>
-      <button type="button" className="btn btn-secondary employee-performance-refresh" disabled={refreshing} onClick={load}>
-        <ArrowPathIcon /> {refreshing ? 'Refreshing…' : 'Refresh'}
-      </button>
+      <div className="employee-performance-actions">
+        <button type="button" className="btn btn-secondary employee-performance-refresh" disabled={refreshing} onClick={load}>
+          <ArrowPathIcon /> {refreshing ? 'Refreshing…' : 'Refresh'}
+        </button>
+        {modelEnabled && <button type="button" className="btn btn-primary" disabled={modelLoading || !records} onClick={runModel}>
+          {modelLoading ? 'Running model…' : 'Run performance model'}
+        </button>}
+      </div>
     </header>
+    {modelError && <p className="employee-performance-empty" role="alert">{modelError}</p>}
+    {modelResult && <p className="employee-performance-model-status" role="status">
+      {estimates.length
+        ? `${estimates.length} sample profiles scored using synthetic inputs. Low scores are below ${modelResult.threshold} / 5. High scores start at ${modelResult.high_threshold} / 5.`
+        : 'No active employees with sample model inputs were found.'}
+    </p>}
     {error && <p className="employee-performance-empty" role="alert">{error}</p>}
     {!records && !error && <p role="status">Loading employee performance…</p>}
     {records && <>
-      <dl className="employee-performance-stats">
+      <dl className={`employee-performance-stats${modelResult ? ' model-counts' : ''}`}>
         {summaries.map(({ label, value, icon: Icon }) => <div key={label}><Icon aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
       <div className="employee-performance-layout">
@@ -133,6 +184,8 @@ export default function HRPerformance() {
             </select>
             <select aria-label="Performance follow-up" className="form-control" value={followUp} onChange={event => setFollowUp(event.target.value)}>
               <option value="">All employees</option><option value="overdue">Overdue work</option><option value="unreviewed">No recorded rating</option>
+              {modelResult && <><option value="low-score">Low model score</option>
+                <option value="high-score">High model score</option></>}
             </select>
           </div>
           {!shown.length && <p className="employee-performance-empty">No employees match these filters.</p>}
@@ -140,7 +193,10 @@ export default function HRPerformance() {
             {shown.map(row => <li key={row.person.id}>
               <button type="button" aria-pressed={row === detail} onClick={() => { setSelected(row.person.id); setPanel('reviews'); }}>
                 <span className="employee-performance-person"><strong>{employeeName(row.person)}</strong>
-                  <small>{row.person.department_name || 'Unassigned'} · {row.person.employee_id}</small></span>
+                  <small>{row.person.department_name || 'Unassigned'} · {row.person.employee_id}</small>
+                  {modelResult?.byEmployee.get(row.person.id)?.label &&
+                    <span className="employee-performance-model-tag">{modelResult.byEmployee.get(row.person.id).label}</span>}
+                </span>
                 <span className="employee-performance-indicators">
                   <span>{row.latest ? `${Number(row.latest.overall_rating).toFixed(1)} / 5` : 'Unrated'}</span>
                   {row.overdue.length > 0 && <small>{row.overdue.length} overdue</small>}
@@ -155,10 +211,19 @@ export default function HRPerformance() {
             <div><h2>{employeeName(detail.person)}</h2><p>{[detail.person.position, detail.person.department_name, detail.person.employee_id].filter(Boolean).join(' · ')}</p></div>
             <Link className="btn btn-secondary" to={`/hr/employees/${detail.person.id}`}>Employee profile</Link>
           </header>
-          <dl className="employee-performance-stats compact">
+          <dl className={`employee-performance-stats compact${modelEnabled ? ' with-model' : ''}`}>
             <div><dt>Latest recorded rating</dt><dd>{detail.latest ? `${Number(detail.latest.overall_rating).toFixed(1)} / 5` : 'Unrated'}</dd></div>
             <div><dt>Work completed</dt><dd>{detail.completed.length} / {detail.assigned.length}</dd></div>
             <div><dt>Overdue work</dt><dd>{detail.overdue.length}</dd></div>
+            {modelEnabled && <div className="employee-performance-model-tile">
+              <dt><BeakerIcon aria-hidden="true" /> Model score</dt>
+              <dd>
+                {detailEstimate
+                  ? <span className="employee-performance-model-tag">{detailEstimate.score.toFixed(2)} / 5</span>
+                  : <small>{modelResult ? 'No sample inputs' : 'Awaiting model run'}</small>}
+              </dd>
+              {detailEstimate?.label && <dd><span className="employee-performance-model-tag">{detailEstimate.label}</span></dd>}
+            </div>}
           </dl>
           <nav className="employee-performance-tabs" aria-label="Employee performance sections">
             {Object.entries(panels).map(([id, label]) => <button type="button" key={id}
