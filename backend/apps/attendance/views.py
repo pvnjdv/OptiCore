@@ -7,7 +7,9 @@ from django.utils import timezone
 from django.db.models import Q, Sum, Count, Avg
 from datetime import datetime, date, timedelta
 from decimal import Decimal
+from apps.employees.models import ACTIVE_EMPLOYMENT, Employee
 from .models import AttendanceRecord, AttendanceSettings
+from .summary import daily_attendance
 from .serializers import (
     AttendanceRecordSerializer, ClockInSerializer, ClockOutSerializer,
     AttendanceHistorySerializer, AttendanceStatsSerializer, AttendanceSettingsSerializer
@@ -132,7 +134,7 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
                 }, status=status.HTTP_400_BAD_REQUEST)
         
         try:
-            today = date.today()
+            today = timezone.localdate()
             attendance = self.get_queryset().get(
                 employee_id=employee_id,
                 date=today
@@ -209,7 +211,7 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
         
         # Default to current month if no dates provided
         if not start_date or not end_date:
-            today = date.today()
+            today = timezone.localdate()
             start_date = date(today.year, today.month, 1)
             if today.month == 12:
                 end_date = date(today.year + 1, 1, 1) - timedelta(days=1)
@@ -248,24 +250,21 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def today_summary(self, request):
         """Get today's attendance summary"""
-        today = date.today()
-        
-        # Overall statistics
-        today_records = self.get_queryset().filter(date=today)
-        total_employees = today_records.count()
-        present = today_records.filter(
-            date=today, 
-            status__in=['PRESENT', 'LATE', 'OVERTIME']
-        ).count()
+        today = timezone.localdate()
+        staff = Employee.objects.filter(ACTIVE_EMPLOYMENT)
+        if request.user.role == 'MANAGER':
+            staff = staff.filter(manager__user=request.user)
+        elif request.user.role == 'EMPLOYEE':
+            staff = staff.filter(user=request.user)
+        counts = daily_attendance(staff, today)
+        today_records = self.get_queryset().filter(date=today, employee__in=staff)
         clocked_in = today_records.filter(
-            date=today,
             clock_in_time__isnull=False,
             clock_out_time__isnull=True
         ).count()
         
         # Recent clock-ins (last 10)
         recent_clockins = today_records.filter(
-            date=today,
             clock_in_time__isnull=False
         ).select_related('employee__user').order_by('-clock_in_time')[:10]
         
@@ -275,10 +274,13 @@ class AttendanceRecordViewSet(viewsets.ModelViewSet):
             'success': True,
             'data': {
                 'date': today,
-                'total_employees': total_employees,
-                'present_count': present,
+                'total_employees': counts['total'],
+                'present_count': counts['present'],
                 'currently_clocked_in': clocked_in,
-                'absent_count': total_employees - present,
+                'absent_count': counts['absent'],
+                'partial_count': counts['partial'],
+                'on_leave_count': counts['on_leave'],
+                'unrecorded_count': counts['unrecorded'],
                 'recent_clock_ins': clockin_serializer.data
             }
         })

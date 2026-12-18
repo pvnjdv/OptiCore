@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 from apps.authentication.models import User
 from apps.employees.models import Employee
 from apps.attendance.models import AttendanceRecord, AttendanceSettings
+from apps.leaves.models import LeaveRequest, LeaveType
 from .reporting import generate_report_bytes
 
 
@@ -79,6 +80,58 @@ class ReportTests(TestCase):
         user = User.objects.create_user(email='new@example.com', password='password')
         Employee.objects.create(user=user, employee_id='EMP02', position='Engineer', hire_date=timezone.localdate(), salary=1000)
         self.assertEqual(client.get('/api/v1/analytics/dashboard/').data['employee_stats']['total_employees'], 1)
+
+    def test_dashboard_attendance_reconciles_headcount_and_manager_scope(self):
+        today = timezone.localdate()
+        admin = User.objects.create_user(email='hr@example.com', role='ADMIN_HR')
+
+        def profile(name, *, manager=None, role='EMPLOYEE', active=True, status='ACTIVE'):
+            user = User.objects.create_user(email=f'{name}@example.com', role=role, is_active=active)
+            return Employee.objects.create(user=user, employee_id=name, manager=manager, status=status,
+                                           position=role, hire_date=today, salary=1000)
+
+        manager = profile('manager', role='MANAGER')
+        leave_type = LeaveType.objects.create(name='Annual', days_allowed_per_year=10)
+        for name, status in [
+            ('present', 'PRESENT'), ('late', 'LATE'), ('overtime', 'OVERTIME'),
+            ('leave', 'ABSENT'), ('absent', 'ABSENT'), ('partial', 'EARLY_OUT'), ('unrecorded', None),
+        ]:
+            employee = profile(name, manager=manager)
+            if status:
+                AttendanceRecord.objects.create(employee=employee, date=today, status=status)
+            if name == 'leave':
+                for start_date in [today, today - timedelta(days=1)]:
+                    LeaveRequest.objects.create(employee=employee, leave_type=leave_type, start_date=start_date,
+                                                end_date=today, days_requested=1, status='APPROVED')
+
+        disabled = profile('disabled', manager=manager, active=False)
+        AttendanceRecord.objects.create(employee=disabled, date=today, status='PRESENT')
+        LeaveRequest.objects.create(employee=disabled, leave_type=leave_type, start_date=today,
+                                    end_date=today, days_requested=1, status='PENDING')
+        AttendanceRecord.objects.create(employee=profile('terminated', manager=manager, status='TERMINATED'),
+                                        date=today, status='PRESENT')
+        AttendanceRecord.objects.create(employee=profile('outsider'), date=today, status='PRESENT')
+
+        client = APIClient()
+        client.force_authenticate(admin)
+        org = client.get('/api/v1/analytics/dashboard/').data
+        self.assertEqual(org['employee_stats']['total_employees'], 11)
+        self.assertEqual(org['employee_stats']['active_employees'], 9)
+        self.assertEqual(org['attendance_today'], {
+            'total': 9, 'present': 4, 'on_leave': 1, 'absent': 1, 'partial': 1, 'unrecorded': 2,
+        })
+        org_attendance = client.get('/api/v1/today-summary/').data['data']
+        self.assertEqual(org_attendance['total_employees'], 9)
+        self.assertEqual(org_attendance['absent_count'], 1)
+        self.assertEqual(org_attendance['on_leave_count'], 1)
+
+        client.force_authenticate(manager.user)
+        team = client.get('/api/v1/dashboard/manager/').data
+        self.assertEqual(team['team_members'], len(client.get('/api/v1/employees/subordinates/').data))
+        self.assertEqual(team['attendance_today'], {
+            'total': 7, 'present': 3, 'on_leave': 1, 'absent': 1, 'partial': 1, 'unrecorded': 1,
+        })
+        self.assertEqual(team['pending_leaves'], 1)
 
     def test_employee_can_clock_in_and_out_from_dashboard(self):
         user = User.objects.create_user(email='clock@example.com', password='password', role='EMPLOYEE')

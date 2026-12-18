@@ -160,6 +160,7 @@ class ScheduledReportViewSet(viewsets.ModelViewSet):
 def get_employee_stats(user, permissions):
     """Get employee statistics for dashboard"""
     base_queryset = Employee.objects.all()
+    today = timezone.localdate()
 
     if 'view_team_employees' in permissions and 'view_all_employees' not in permissions:
         try:
@@ -172,8 +173,8 @@ def get_employee_stats(user, permissions):
         'total_employees': base_queryset.count(),
         'active_employees': base_queryset.filter(ACTIVE_EMPLOYMENT).count(),
         'new_hires_this_month': base_queryset.filter(
-            hire_date__year=datetime.now().year,
-            hire_date__month=datetime.now().month
+            hire_date__year=today.year,
+            hire_date__month=today.month
         ).count(),
         'departments_count': base_queryset.values('department').distinct().count()
     }
@@ -193,17 +194,17 @@ def get_attendance_trends(user, permissions):
         except Employee.DoesNotExist:
             base_queryset = AttendanceRecord.objects.none()
 
-    # Group by date and status
+    counts = {(record['date'], record['status']): record['count'] for record in
+              base_queryset.values('date', 'status').annotate(count=Count('pk')).order_by()}
     trends = []
     current_date = start_date
     while current_date <= end_date:
-        day_records = base_queryset.filter(date=current_date)
         trends.append({
             'date': current_date.isoformat(),
-            'present': day_records.filter(status__in=['PRESENT', 'OVERTIME']).count(),
-            'absent': day_records.filter(status='ABSENT').count(),
-            'late': day_records.filter(status='LATE').count(),
-            'half_day': day_records.filter(status__in=PARTIAL_STATUSES).count()
+            'present': sum(counts.get((current_date, status), 0) for status in ('PRESENT', 'OVERTIME')),
+            'absent': counts.get((current_date, 'ABSENT'), 0),
+            'late': counts.get((current_date, 'LATE'), 0),
+            'half_day': sum(counts.get((current_date, status), 0) for status in PARTIAL_STATUSES),
         })
         current_date += timedelta(days=1)
 
@@ -212,6 +213,7 @@ def get_attendance_trends(user, permissions):
 def get_leave_analytics(user, permissions):
     """Get leave analytics data"""
     base_queryset = LeaveRequest.objects.all()
+    today = timezone.localdate()
 
     if 'view_team_leaves' in permissions and 'view_leave_data' not in permissions:
         try:
@@ -227,8 +229,8 @@ def get_leave_analytics(user, permissions):
         'approved': base_queryset.filter(status='APPROVED').count(),
         'rejected': base_queryset.filter(status='REJECTED').count(),
         'this_month': base_queryset.filter(
-            created_at__year=datetime.now().year,
-            created_at__month=datetime.now().month
+            created_at__year=today.year,
+            created_at__month=today.month
         ).count()
     }
 

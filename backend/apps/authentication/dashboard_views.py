@@ -48,7 +48,7 @@ class ManagerDashboardAPIView(APIView):
             'team_members': attendance_today['total'],
             'present_today': attendance_today['present'],
             'attendance_today': attendance_today,
-            'pending_leaves': LeaveRequest.objects.filter(employee__in=team, status='PENDING').count(),
+            'pending_leaves': LeaveRequest.objects.filter(employee__manager__user=request.user, status='PENDING').count(),
             'active_projects': request.user.employee.managed_projects.filter(status='IN_PROGRESS').count() if hasattr(request.user, 'employee') else 0,
             'open_tasks': tasks.exclude(status__in=['COMPLETED', 'CANCELLED']).count(),
             'completed_tasks': tasks.filter(status='COMPLETED').count(),

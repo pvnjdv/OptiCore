@@ -24,7 +24,7 @@ export default function ManagerDashboard() {
       { label: 'Partial day', value: daily.partial, note: 'Partial, half-day, or early-out attendance' },
       { label: 'No record today', value: daily.unrecorded, note: 'No attendance or approved leave' },
     ] : []),
-    { label: 'Pending leave', value: summary.pending_leaves, note: 'Active team requests awaiting review' },
+    { label: 'Pending leave', value: summary.pending_leaves, note: 'Direct-report requests awaiting review' },
     { label: 'Active projects', value: summary.active_projects, note: 'In progress' },
     { label: 'Open tasks', value: summary.open_tasks, note: `${summary.completed_tasks} completed` },
   ];

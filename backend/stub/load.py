@@ -114,6 +114,7 @@ def main():
                         'estimated_hours': 8 + index,
                     })
 
+        attendance_today = {'EMP008': 'ABSENT', 'EMP012': 'HALF_DAY'}
         for index, employee in enumerate([*managers.values(), *employees]):
             for days_ago in range(1, 8):
                 date = today - timezone.timedelta(days=days_ago)
@@ -127,7 +128,11 @@ def main():
                     'clock_in_time': None if absent else start,
                     'clock_out_time': None if absent else start + timezone.timedelta(hours=duration),
                 })
-            if index % 4 != 0:
+            if employee.employee_id in attendance_today:
+                AttendanceRecord.objects.get_or_create(employee=employee, date=today, defaults={
+                    'status': attendance_today[employee.employee_id],
+                })
+            elif employee.employee_id != 'EMP004' and index % 4 != 0:
                 AttendanceRecord.objects.get_or_create(employee=employee, date=today, defaults={
                     'status': 'PRESENT', 'clock_in_time': timezone.now(),
                 })
@@ -135,6 +140,12 @@ def main():
         leave_statuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']
         goal_statuses = ['OPEN', 'IN_PROGRESS', 'IN_PROGRESS', 'ACHIEVED']
         for index, employee in enumerate(employees):
+            if employee.employee_id == 'EMP004':
+                LeaveRequest.objects.get_or_create(employee=employee, leave_type=types[0],
+                    start_date=today, defaults={
+                        'end_date': today, 'days_requested': 1, 'reason': 'Scheduled personal leave.',
+                        'status': 'APPROVED', 'approved_by': employee.manager, 'processed_on': timezone.now(),
+                    })
             for title in ('Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding'):
                 OnboardingItem.objects.get_or_create(employee=employee, title=title)
             if index % 2 == 0:

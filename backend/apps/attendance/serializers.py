@@ -1,6 +1,5 @@
 from rest_framework import serializers
 from django.utils import timezone
-from datetime import datetime, date
 from .models import AttendanceRecord, AttendanceSettings
 
 
@@ -80,7 +79,7 @@ class ClockInSerializer(serializers.Serializer):
     def create(self, validated_data):
         """Create or get today's attendance record and clock in"""
         employee = validated_data['employee']
-        today = validated_data.get('timestamp', timezone.now()).date()
+        today = timezone.localdate(validated_data.get('timestamp', timezone.now()))
         
         # Get or create today's attendance record
         attendance, created = AttendanceRecord.objects.get_or_create(
@@ -119,7 +118,7 @@ class ClockOutSerializer(serializers.Serializer):
         from apps.employees.models import Employee
         try:
             employee = Employee.objects.get(id=value)
-            today = date.today()
+            today = timezone.localdate()
             
             try:
                 attendance = AttendanceRecord.objects.get(employee=employee, date=today)
@@ -141,7 +140,7 @@ class ClockOutSerializer(serializers.Serializer):
     def create(self, validated_data):
         """Clock out the employee"""
         employee = validated_data['employee']
-        today = validated_data.get('timestamp', timezone.now()).date()
+        today = timezone.localdate(validated_data.get('timestamp', timezone.now()))
         
         try:
             attendance = AttendanceRecord.objects.get(employee=employee, date=today)
