@@ -1,5 +1,5 @@
 import OptionSelect from '../../components/forms/OptionSelect';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
@@ -7,7 +7,7 @@ import './EmployeeCreateForm.css';
 
 const initialValues = {
   first_name: '', last_name: '', email: '', password: '', role: 'EMPLOYEE',
-  employee_id: '', position: '', department: '', manager: '', salary: '', hire_date: '',
+  position: '', department: '', manager: '', salary: '', hire_date: '',
   phone: '', date_of_birth: '', city: '',
 };
 
@@ -16,6 +16,14 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [employeeId, setEmployeeId] = useState(null);
+  useEffect(() => {
+    let active = true;
+    api.get('/employees/next-id/')
+      .then(data => { if (active) setEmployeeId(data.employee_id || ''); })
+      .catch(() => { if (active) setEmployeeId(''); });
+    return () => { active = false; };
+  }, []);
   const update = event => setForm(current => ({ ...current, [event.target.name]: event.target.value }));
 
   const submit = async event => {
@@ -24,13 +32,13 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
     setSaving(true);
     const payload = {
       user_data: { first_name: form.first_name.trim(), last_name: form.last_name.trim(), email: form.email.trim(), password: form.password, role: form.role, phone: form.phone || null },
-      employee_id: form.employee_id.trim(), position: form.position.trim(), hire_date: form.hire_date,
+      position: form.position.trim(), hire_date: form.hire_date,
       salary: form.salary, department: form.department || null, manager: form.manager || null,
       date_of_birth: form.date_of_birth || null, address: form.city.trim() || null,
     };
     try {
-      await api.post('/employees/', payload);
-      toast.success('Employee created.');
+      const employee = await api.post('/employees/', payload);
+      toast.success(`Employee created with ID ${employee.employee_id}.`);
       onSuccess();
     } catch (err) {
       const details = err.response?.data;
@@ -70,7 +78,12 @@ const EmployeeCreateForm = ({ departments, managers, onCancel, onSuccess }) => {
           <label className="employee-field"><span>City</span><OptionSelect category="city" name="city" value={form.city} onChange={update} /></label>
         </div></section>
         <section><h2>Employment details</h2><div className="employee-form-grid">
-          {field('Employee ID', 'employee_id', 'text', { required: true, placeholder: 'EMP001' })}
+          <label className="employee-field">
+            <span>Employee ID</span>
+            <input type="text" value={employeeId || ''} readOnly
+              placeholder={employeeId === null ? 'Checking next ID…' : 'Assigned on save'} />
+            <small>The final ID is assigned when you save.</small>
+          </label>
           <label className="employee-field"><span>Position *</span><OptionSelect category="position" name="position" value={form.position} onChange={update} required /></label>
           <label className="employee-field"><span>Role</span><select name="role" value={form.role} onChange={update}><option value="EMPLOYEE">Employee</option><option value="MANAGER">Manager</option><option value="ADMIN_HR">HR Admin</option></select></label>
           <label className="employee-field"><span>Department</span><select name="department" value={form.department} onChange={update}><option value="">Select department</option>{departments.map(dept => <option key={dept.id} value={dept.id}>{dept.name}</option>)}</select></label>

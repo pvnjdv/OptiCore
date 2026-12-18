@@ -5,6 +5,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.parsers import MultiPartParser, FormParser
 from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
+from .employee_ids import next_employee_id
 from .serializers import (
     EmployeeSerializer, 
     EmployeeCreateSerializer,
@@ -80,7 +81,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     
     def get_permissions(self):
         """Set permissions based on action"""
-        if self.action in ['create', 'destroy', 'terminate', 'reset_password']:
+        if self.action in ['create', 'next_id', 'destroy', 'terminate', 'reset_password']:
             permission_classes = [IsHROrAdmin]
         elif self.action in ['update', 'partial_update']:
             permission_classes = [IsHROrAdmin]
@@ -101,6 +102,12 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             return EmployeeUpdateSerializer
         return EmployeeSerializer
     
+    @action(detail=False, methods=['get'], url_path='next-id')
+    def next_id(self, request):
+        response = Response({'employee_id': next_employee_id()})
+        response['Cache-Control'] = 'no-store'
+        return response
+
     @action(detail=False, methods=['get'])
     def my_profile(self, request):
         """Get current user's employee profile"""

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Employee, Department, EmployeeDocument, OnboardingItem, FormOption
+from .employee_ids import next_employee_id
 from apps.authentication.serializers import UserSerializer
 from apps.authentication.models import User
 from django.db import transaction
@@ -89,6 +90,7 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
             'hire_date', 'salary', 'address', 'date_of_birth', 'emergency_contact_name',
             'emergency_contact_phone'
         ]
+        read_only_fields = ['employee_id']
     
     def validate_user_data(self, value):
         """Validate user data fields"""
@@ -138,8 +140,9 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
             approval_status='APPROVED'
         )
         
-        # Create employee
-        employee = Employee.objects.create(user=user, **validated_data)
+        # The user insert has already acquired SQLite's write lock in this transaction,
+        # so another create cannot read and allocate the same number before we commit.
+        employee = Employee.objects.create(user=user, employee_id=next_employee_id(), **validated_data)
         OnboardingItem.objects.bulk_create([OnboardingItem(employee=employee, title=title) for title in (
             'Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding',
         )])

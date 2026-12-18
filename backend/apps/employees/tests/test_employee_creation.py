@@ -13,7 +13,7 @@ class EmployeeCreationTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + response.data['access'])
         self.payload = {
             'user_data': {'email': 'employee@example.com', 'first_name': 'Jane', 'last_name': 'Doe', 'password': 'secure-password', 'role': 'EMPLOYEE'},
-            'employee_id': 'EMP001', 'position': 'Developer', 'salary': '50000', 'hire_date': '2026-12-16', 'address': 'Bengaluru',
+            'position': 'Developer', 'salary': '50000', 'hire_date': '2026-12-16', 'address': 'Bengaluru',
         }
 
     def test_create_employee_using_email_only(self):
@@ -24,6 +24,31 @@ class EmployeeCreationTests(TestCase):
         self.assertEqual(employee.address, 'Bengaluru')
         self.assertTrue(employee.user.check_password('secure-password'))
         self.assertNotIn('username', [field.name for field in User._meta.fields])
+
+    def test_employee_id_preview_and_creation_follow_the_existing_series(self):
+        legacy = User.objects.create_user(email='legacy@example.com', password='password')
+        Employee.objects.create(user=legacy, employee_id='emp099', status='TERMINATED',
+                                position='Developer', salary='50000', hire_date='2026-12-16')
+        preview = self.client.get('/api/v1/employees/next-id/')
+        self.assertEqual(preview.data['employee_id'], 'EMP100')
+
+        # Both forms saw EMP100 before either save. The backend gives each a different ID.
+        self.payload['employee_id'] = 'EMP100'
+        first = self.client.post('/api/v1/employees/', self.payload, format='json')
+        self.payload['user_data']['email'] = 'another@example.com'
+        second = self.client.post('/api/v1/employees/', self.payload, format='json')
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertEqual(first.data['employee_id'], 'EMP100')
+        self.assertEqual(second.data['employee_id'], 'EMP101')
+        self.assertEqual(self.client.get('/api/v1/employees/next-id/').data['employee_id'], 'EMP102')
+
+    def test_manager_cannot_preview_or_create_employee_ids(self):
+        manager = User.objects.create_user(email='manager@example.com', password='password', role='MANAGER')
+        client = APIClient()
+        client.force_authenticate(manager)
+        self.assertEqual(client.get('/api/v1/employees/next-id/').status_code, 403)
+        self.assertEqual(client.post('/api/v1/employees/', self.payload, format='json').status_code, 403)
 
     def test_duplicate_email_is_rejected_without_creating_employee(self):
         User.objects.create_user(email='employee@example.com', password='password')
