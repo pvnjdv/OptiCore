@@ -1,0 +1,4 @@
+export const API_TIMEOUT_MS = 120_000;
+export const RENDER_WAKE_TIMEOUT_MS = 120_000;
+export const PAGINATION_TIMEOUT_MS = 240_000;
+export const CHAT_TIMEOUT_MS = 300_000;

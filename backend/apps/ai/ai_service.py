@@ -20,6 +20,10 @@ TOOLS = {
 }
 
 
+GEMINI_TIMEOUT_MS = 30_000
+MAX_MODEL_ROUNDS = 8
+MAX_LOOKUPS_PER_ROUND = 10
+
 STREAM_TOOL_SCHEMA = {
     'read_workspace': ({'dataset': 'string'}, {'search': 'string', 'offset': 'integer'}, 'Reading workspace records'),
     'read_page_metrics': ({'section': 'string'}, {}, 'Checking page metrics'),
@@ -128,7 +132,7 @@ class AIService:
                 """Read the agent owner's profile, tasks, attendance, leave, or goals."""
                 return network.share(target, topic)
             tools = [read_owner_data]
-        client = genai.Client(api_key=key, http_options={'timeout': 20000})
+        client = genai.Client(api_key=key, http_options={'timeout': GEMINI_TIMEOUT_MS})
         prompt = {
             'available_datasets': list(workspace.datasets) if target is None else [],
             'agent_profile': person_card(speaker),
@@ -161,7 +165,7 @@ class AIService:
             contents=json.dumps(prompt),
             config=types.GenerateContentConfig(
                 system_instruction=instruction, tools=tools,
-                automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=5),
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=MAX_MODEL_ROUNDS),
             ),
         )
         if not response.text:
@@ -211,11 +215,11 @@ class AIService:
         )
         contents = [types.Content(role='user', parts=[types.Part.from_text(text=json.dumps(prompt))])]
         answer = []
-        for attempt in range(5):
+        for attempt in range(MAX_MODEL_ROUNDS):
             parts = []
             finish_reason = None
             responding = False
-            if attempt == 4:
+            if attempt == MAX_MODEL_ROUNDS - 1:
                 config.tools = None
             chunks = client.models.generate_content_stream(
                 model=os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash'),
@@ -245,7 +249,7 @@ class AIService:
 
             contents.append(types.Content(role='model', parts=parts))
             replies = []
-            if len(calls) > 8:
+            if len(calls) > MAX_LOOKUPS_PER_ROUND:
                 raise AssistantConfigurationError('Too many operations were requested. Try a more specific question.')
             for call in calls:
                 tool = allowed_tools.get(call.name)

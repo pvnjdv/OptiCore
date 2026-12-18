@@ -245,6 +245,27 @@ class AssistantTests(TestCase):
         self.assertEqual(events[-1]['type'], 'done')
         self.assertEqual(ChatMessage.objects.get(conversation_id=chat['id']).response, 'Visible work')
 
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('google.genai.Client')
+    def test_stream_can_use_more_than_four_lookup_rounds(self, provider):
+        from google.genai import types
+
+        calls = [types.Part.from_function_call(name='read_page_metrics', args={'section': 'tasks'})
+                 for _ in range(9)]
+        lookup = types.GenerateContentResponse(candidates=[
+            types.Candidate(content=types.Content(role='model', parts=calls), finish_reason='STOP'),
+        ])
+        final = types.GenerateContentResponse(candidates=[
+            types.Candidate(content=types.Content(role='model', parts=[types.Part(text='Complete')]),
+                            finish_reason='STOP'),
+        ])
+        stream = provider.return_value.models.generate_content_stream
+        stream.side_effect = [iter([lookup]) for _ in range(6)] + [iter([final])]
+
+        events = list(AIService().stream_reply('Summarize the records', self.admin, []))
+        self.assertEqual(stream.call_count, 7)
+        self.assertEqual(events[-1][1]['response'], 'Complete')
+
     def test_agent_thread_stream_and_admin_log_access(self):
         import json
 

@@ -1,8 +1,9 @@
 import api from './api';
+import { CHAT_TIMEOUT_MS } from './requestTimeouts';
 
 export async function chatStream(path, payload, onEvent, signal) {
   const stream = await api.post(path, { ...payload, stream: true }, {
-    adapter: 'fetch', responseType: 'stream', timeout: 85000, signal,
+    adapter: 'fetch', responseType: 'stream', timeout: CHAT_TIMEOUT_MS, signal,
   });
   const reader = stream.getReader();
   const decoder = new TextDecoder();

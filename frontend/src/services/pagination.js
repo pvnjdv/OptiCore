@@ -1,10 +1,11 @@
 import api from './api';
+import { PAGINATION_TIMEOUT_MS } from './requestTimeouts';
 
 export async function getAllPages(path) {
   const items = [];
   const [endpoint] = path.split('?');
   const seen = new Set();
-  const deadline = AbortSignal.timeout(30000);
+  const deadline = AbortSignal.timeout(PAGINATION_TIMEOUT_MS);
   let next = path;
 
   while (next) {

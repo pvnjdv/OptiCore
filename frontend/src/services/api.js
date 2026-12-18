@@ -1,18 +1,23 @@
 import axios from 'axios'
 import toast from 'react-hot-toast'
+import { API_TIMEOUT_MS } from './requestTimeouts'
+import { createRenderReadiness } from './renderReadiness'
 
 // Create axios instance
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
-  timeout: 10000,
+  timeout: API_TIMEOUT_MS,
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
+const readiness = createRenderReadiness(api.defaults.baseURL)
+
 // Request interceptor to add auth token
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    await readiness.wait()
     // Enhanced logging for debugging network issues
     if (config.url?.includes('/auth/login/')) return config
     
@@ -49,6 +54,7 @@ api.interceptors.request.use(
 // Response interceptor for error handling and token refresh
 api.interceptors.response.use(
   (response) => {
+    readiness.markReady()
     return response.data
   },
   async (error) => {
@@ -65,6 +71,7 @@ api.interceptors.response.use(
     }
     
     const originalRequest = error.config
+    if (!originalRequest) return Promise.reject(error)
 
     // Handle 401 errors or token validation errors
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/login/')) {
@@ -88,7 +95,8 @@ api.interceptors.response.use(
         if (refreshToken) {
           const response = await axios.post(
             `${api.defaults.baseURL}/auth/token/refresh/`,
-            { refresh: refreshToken }
+            { refresh: refreshToken },
+            { timeout: API_TIMEOUT_MS }
           )
           
           const { access, refresh } = response.data
