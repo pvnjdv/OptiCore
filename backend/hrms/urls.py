@@ -31,6 +31,7 @@ urlpatterns = [
     path('api/v1/performance/', include('apps.performance.urls')),
     path('api/v1/', include('apps.notifications.urls')),
     path('api/v1/analytics/', include('apps.analytics.urls')),
+    path('api/v1/automations/', include('apps.automations.urls')),
     path('api/v1/ai/', include('apps.ai.urls')),
     # Chatbot app archived - routes removed
     

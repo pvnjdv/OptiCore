@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../../services/api';
 
 export default function TaskDetails({ task }) {
@@ -8,11 +9,15 @@ export default function TaskDetails({ task }) {
   const [file, setFile] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const show = async () => {
+  const { search } = useLocation();
+  const show = useCallback(async () => {
     setOpen(true);
     try { const [events, files] = await Promise.all([api.get(`/tasks/${task.id}/activity/`), api.get(`/tasks/${task.id}/attachments/`)]); setActivity(events); setAttachments(files); setError(''); }
     catch { setError('Could not load task activity.'); }
-  };
+  }, [task.id]);
+  useEffect(() => {
+    if (new URLSearchParams(search).get('task') === String(task.id)) show();
+  }, [search, task.id, show]);
   const upload = async event => {
     event.preventDefault(); if (!file) return;
     const form = new FormData(); form.append('file', file);

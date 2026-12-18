@@ -12,6 +12,7 @@ import {
   BeakerIcon,
   CalendarDaysIcon,
   EnvelopeIcon,
+  BoltIcon,
   SparklesIcon,
   CommandLineIcon,
   Cog6ToothIcon,
@@ -66,6 +67,8 @@ const Sidebar = ({ collapsed, onToggle }) => {
     dashboard,
     { path: `${prefix}/messages`, label: 'Messages', icon: EnvelopeIcon },
     { path: `${prefix}/playground`, label: 'Playground', icon: CommandLineIcon },
+    ...(user?.role === 'ADMIN_HR' || user?.role === 'MANAGER'
+      ? [{ path: `${prefix}/automations`, label: 'Automations', icon: BoltIcon }] : []),
     ...roleItems,
   ];
 

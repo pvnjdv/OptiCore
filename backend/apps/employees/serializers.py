@@ -146,6 +146,10 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
         OnboardingItem.objects.bulk_create([OnboardingItem(employee=employee, title=title) for title in (
             'Confirm employee details', 'Collect required documents', 'Confirm access and first login', 'Arrange manager onboarding',
         )])
+        from apps.automations.engine import enqueue_event
+        from apps.automations.models import Workflow
+
+        enqueue_event(Workflow.Kind.ONBOARDING, 'employee-created', employee.pk)
         return employee
 
 

@@ -36,7 +36,11 @@ const Header = ({ branding }) => {
         : item.notification_type === 'TASK_ASSIGNED' || item.notification_type === 'PROJECT_UPDATE' ? 'tasks'
         : item.notification_type === 'LEAVE_REQUEST' ? 'leaves'
         : item.title?.startsWith('Scheduled report') && user.role === 'ADMIN_HR' ? 'reports?tab=scheduled' : null;
-      if (section) navigate(`${base}/${section}`);
+      if (item.title === 'Weekly team brief ready' && item.action_url?.startsWith(`${base}/messages?mode=agents&thread=`)) {
+        navigate(item.action_url);
+      } else if (item.title === 'Team calendar updated' && item.action_url === `${base}/calendar`) {
+        navigate(item.action_url);
+      } else if (section) navigate(`${base}/${section}`);
     }
     catch { /* The API client shows the error. */ }
   };

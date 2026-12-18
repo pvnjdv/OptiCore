@@ -54,6 +54,7 @@ import RoleBasedRoute from './components/auth/RoleBasedRoute'
 const Assist = lazy(() => import('./pages/shared/Assist'))
 const Playground = lazy(() => import('./pages/shared/Playground'))
 const Messages = lazy(() => import('./pages/shared/Messages'))
+const Automations = lazy(() => import('./pages/shared/Automations'))
 
 function App() {
   const dispatch = useDispatch()
@@ -175,6 +176,7 @@ function App() {
                   <Route path="assist" element={<Assist />} />
                   <Route path="messages" element={<Messages />} />
                   <Route path="playground" element={<Playground />} />
+                  <Route path="automations/*" element={<Automations />} />
                   <Route path="calendar" element={<Calendar />} />
                   <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="employees" element={<Employees />} />
@@ -205,6 +207,7 @@ function App() {
                   <Route path="assist" element={<Assist />} />
                   <Route path="messages" element={<Messages />} />
                   <Route path="playground" element={<Playground />} />
+                  <Route path="automations/*" element={<Automations />} />
                   <Route path="calendar" element={<Calendar />} />
                   <Route path="attendance-history" element={<AttendanceHistory />} />
                   <Route path="performance" element={<ManagerPerformance />} />

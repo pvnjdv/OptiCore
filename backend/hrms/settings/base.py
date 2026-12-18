@@ -55,6 +55,7 @@ LOCAL_APPS = [
     'apps.payroll',
     'apps.notifications',
     'apps.ai',
+    'apps.automations',
     'apps.analytics',
     'apps.holidays',
     'apps.performance',

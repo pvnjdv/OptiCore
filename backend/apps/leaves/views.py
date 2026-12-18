@@ -1,3 +1,6 @@
+from django.db import transaction
+from apps.automations.engine import enqueue_event
+from apps.automations.models import Workflow
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -59,6 +62,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         except Employee.DoesNotExist:
             return LeaveRequest.objects.none()
 
+    @transaction.atomic
     def perform_create(self, serializer):
         # Automatically set the employee to current user
         try:
@@ -71,6 +75,7 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             recipients.discard(self.request.user.id)
             Notification.objects.bulk_create([Notification(recipient_id=user_id, sender=self.request.user,
                 title='Leave requested', message=f'{employee.user.get_full_name()} requested leave from {leave.start_date} to {leave.end_date}.', notification_type='LEAVE_REQUEST') for user_id in recipients])
+            enqueue_event(Workflow.Kind.LEAVE, 'leave-requested', leave.pk)
         except Employee.DoesNotExist:
             raise ValidationError("Employee profile not found for current user")
 
@@ -151,9 +156,11 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
             leave_request.status = 'APPROVED'
             leave_request.approved_by = approver
             leave_request.processed_on = timezone.now()
-            leave_request.save()
-            Notification.objects.create(recipient=leave_request.employee.user, sender=request.user,
-                title='Leave approved', message=f'Your leave request for {leave_request.start_date} to {leave_request.end_date} was approved.', notification_type='LEAVE_REQUEST')
+            with transaction.atomic():
+                leave_request.save()
+                Notification.objects.create(recipient=leave_request.employee.user, sender=request.user,
+                    title='Leave approved', message=f'Your leave request for {leave_request.start_date} to {leave_request.end_date} was approved.', notification_type='LEAVE_REQUEST')
+                enqueue_event(Workflow.Kind.LEAVE, 'leave-approved', leave_request.pk)
             
             serializer = self.get_serializer(leave_request)
             return Response({
