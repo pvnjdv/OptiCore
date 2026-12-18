@@ -1,25 +1,61 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
+import {
+  ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon, CircleStackIcon, CommandLineIcon,
+  MagnifyingGlassIcon, RectangleGroupIcon, UserCircleIcon, UsersIcon, XMarkIcon,
+} from '@heroicons/react/24/outline';
 import api from '../../services/api';
 import AgentConnections from './AgentConnections';
-import './Messages.css';
 import './Playground.css';
 
-const views = { general: 'General', teams: 'Teams', own: 'Own' };
+const views = [
+  ['general', 'General', RectangleGroupIcon],
+  ['teams', 'Teams', UsersIcon],
+  ['own', 'Own', UserCircleIcon],
+];
+
+function AgentMark({ name }) {
+  return <span className="playground-avatar" aria-hidden="true">
+    {name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
+  </span>;
+}
 
 function AgentTile({ agent, contacts, selected, onSelect }) {
-  return <button type="button" className="agent-tile" aria-pressed={selected} onClick={onSelect}>
-    <h3>{agent.agent_name}</h3>
-    <small>{[agent.name, agent.employee_id, agent.department].filter(Boolean).join(' · ')}</small>
-    <p>{contacts.length ? `${contacts.length} connected agent${contacts.length === 1 ? '' : 's'}` : 'No recorded connections'}</p>
-    {contacts.length > 0 && <small>{contacts.slice(0, 3).map(contact => contact.agent_name).join(', ')}{contacts.length > 3 && ` +${contacts.length - 3}`}</small>}
-    {agent.activity && <p>{agent.activity.running ? `${agent.activity.running} running` : 'Idle'} · {agent.activity.completed} completed · {agent.activity.failed} failed</p>}
+  return <button type="button" className="playground-tile" aria-pressed={selected} onClick={onSelect}>
+    <span className="playground-tile-top">
+      <AgentMark name={agent.name} />
+      <span className="playground-identity"><strong>{agent.agent_name}</strong><small>{agent.name}</small></span>
+      <ChevronRightIcon aria-hidden="true" />
+    </span>
+    <span className="playground-tile-meta">
+      <span>{agent.department || agent.role}</span>
+      <span>{contacts.length} connections</span>
+    </span>
+    {agent.activity && <span className="playground-tile-status">
+      {agent.activity.running > 0 && <span className="playground-badge running">{agent.activity.running} active</span>}
+      <span>{agent.activity.completed} completed</span>
+      {agent.activity.failed > 0 && <span>{agent.activity.failed} failed</span>}
+    </span>}
   </button>;
+}
+
+function ActivityTable({ logs }) {
+  return <div className="playground-table-scroll">
+    <table className="playground-table">
+      <caption className="sr-only">Agent activity</caption>
+      <thead><tr><th>Operation</th><th>Participants</th><th>Started</th><th>Status</th></tr></thead>
+      <tbody>{logs.map(log => <tr key={log.id}>
+        <td><strong>{log.operation}</strong>{log.topic && <small>{log.topic}</small>}</td>
+        <td>{log.requester && <small>{log.operation === 'Agent consultation' ? log.requester.agent_name : log.requester.name} →</small>}{log.agent.agent_name}</td>
+        <td><time dateTime={log.started_at}>{new Date(log.started_at).toLocaleString()}</time></td>
+        <td><span className={`playground-badge ${log.status}`}>{log.status}</span></td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
 }
 
 function AgentLogs({ agentId }) {
   const [state, setState] = useState({ id: null, logs: [], error: false });
-
   useEffect(() => {
     let current = true;
     const load = () => api.get(`/ai/agent-activity/${agentId}/logs/`).then(logs => {
@@ -28,34 +64,20 @@ function AgentLogs({ agentId }) {
       if (current) setState({ id: agentId, logs: [], error: true });
     });
     load();
-    const timer = window.setInterval(load, 2500);
-    return () => { current = false; window.clearInterval(timer); };
+    const timer = setInterval(load, 3000);
+    return () => { current = false; clearInterval(timer); };
   }, [agentId]);
 
-  if (state.id !== agentId) return <p role="status">Loading agent logs…</p>;
-  if (state.error) return <p role="alert">Could not load agent logs.</p>;
-  if (!state.logs.length) return <p>No activity is recorded for this agent within your access.</p>;
+  if (state.id !== agentId) return <p className="playground-empty" role="status">Loading activity…</p>;
+  if (state.error) return <p className="playground-empty" role="alert">Could not load agent activity.</p>;
+  if (!state.logs.length) return <p className="playground-empty">No visible activity recorded.</p>;
   return <ActivityTable logs={state.logs} />;
-}
-
-function ActivityTable({ logs }) {
-  return <div className="agent-log-scroll">
-    <table className="agent-log">
-      <caption className="sr-only">Recent agent activity</caption>
-      <thead><tr><th>Started</th><th>Operation</th><th>From</th><th>To</th><th>Status</th></tr></thead>
-      <tbody>{logs.map(log => <tr key={log.id}>
-        <td>{new Date(log.started_at).toLocaleString()}</td>
-        <td>{log.operation}{log.topic && <small> · {log.topic}</small>}</td>
-        <td>{log.requester ? (log.operation === 'Agent consultation' ? log.requester.agent_name : log.requester.name) : '—'}</td>
-        <td>{log.agent.agent_name}</td>
-        <td>{log.status}</td>
-      </tr>)}</tbody>
-    </table>
-  </div>;
 }
 
 function AllAgentLogs() {
   const [pages, setPages] = useState({ logs: [], next: null });
+  const [filter, setFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   async function load(before) {
@@ -68,53 +90,50 @@ function AllAgentLogs() {
     finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
-  return <section className="agent-detail" aria-label="All agent activity">
-    <div className="agent-detail-header">
-      <h2>All agent activity</h2>
-      <button className="btn btn-secondary" disabled={loading} onClick={() => load()}>Refresh</button>
+  const shown = pages.logs.filter(log => (!filter || log.status === filter) && [
+    log.operation, log.topic, log.agent.agent_name, log.requester?.name, log.requester?.agent_name,
+  ].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())));
+
+  return <section className="playground-panel" aria-label="All agent activity">
+    <header className="playground-panel-header">
+      <div><h2>Activity log</h2><p>{shown.length} of {pages.logs.length} loaded records</p></div>
+      <button type="button" className="btn btn-secondary playground-action" disabled={loading} onClick={() => load()}>
+        <ArrowPathIcon /> Refresh
+      </button>
+    </header>
+    <div className="playground-toolbar">
+      <Search value={search} onChange={setSearch} placeholder="Search loaded activity" />
+      <select className="form-control" aria-label="Activity status" value={filter} onChange={event => setFilter(event.target.value)}>
+        <option value="">All statuses</option><option value="running">Running</option><option value="completed">Completed</option>
+        <option value="failed">Failed</option><option value="cancelled">Cancelled</option>
+      </select>
     </div>
-    {error && <p role="alert">{error}</p>}
-    {pages.logs.length > 0 && <ActivityTable logs={pages.logs} />}
-    {loading && <p role="status">Loading logs…</p>}
-    {!loading && !error && !pages.logs.length && <p>No activity recorded yet.</p>}
-    {pages.next && <button className="btn btn-secondary mt-4" disabled={loading} onClick={() => load(pages.next)}>Load older logs</button>}
+    {error && <p className="playground-empty" role="alert">{error}</p>}
+    {shown.length > 0 && <ActivityTable logs={shown} />}
+    {loading && <p className="playground-empty" role="status">Loading logs…</p>}
+    {!loading && !error && !shown.length && <p className="playground-empty">No activity matches these filters.</p>}
+    {pages.next && <footer className="playground-panel-footer"><button className="btn btn-secondary" disabled={loading} onClick={() => load(pages.next)}>Load older logs</button></footer>}
   </section>;
 }
 
-export default function Playground() {
-  const user = useSelector(state => state.auth.user);
-  const canRun = ['ADMIN_HR', 'MANAGER'].includes(user?.role);
-  const admin = user?.role === 'ADMIN_HR';
-  const [view, setView] = useState('general');
-  const [search, setSearch] = useState('');
-  const [selectedTeam, setSelectedTeam] = useState(null);
-  const [selectedAgent, setSelectedAgent] = useState(null);
-  const [agents, setAgents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [activityError, setActivityError] = useState('');
+function Search({ value, onChange, placeholder }) {
+  return <label className="playground-search"><MagnifyingGlassIcon aria-hidden="true" />
+    <input className="form-control" type="search" aria-label={placeholder}
+      placeholder={placeholder} value={value} onChange={event => onChange(event.target.value)} />
+  </label>;
+}
+
+function OperationPanel() {
   const [tools, setTools] = useState([]);
   const [tool, setTool] = useState('overview');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
   useEffect(() => {
-    let current = true;
-    const load = () => api.get('/ai/agent-activity/').then(items => {
-      if (current) { setAgents(items); setActivityError(''); }
-    }).catch(() => {
-      if (current) setActivityError('Could not load agent activity.');
-    }).finally(() => { if (current) setLoading(false); });
-    load();
-    const timer = window.setInterval(load, 2500);
-    return () => { current = false; window.clearInterval(timer); };
+    api.get('/ai/playground/').then(data => setTools(data.tools)).catch(() => setError('Could not load operations.'));
   }, []);
 
-  useEffect(() => {
-    if (canRun) api.get('/ai/playground/').then(data => setTools(data.tools)).catch(() => setError('Could not load available operations.'));
-  }, [canRun]);
-
-  const run = async event => {
+  async function run(event) {
     event.preventDefault();
     setBusy(true);
     try {
@@ -122,7 +141,55 @@ export default function Playground() {
       setError('');
     } catch { setError('Could not run this operation.'); }
     finally { setBusy(false); }
-  };
+  }
+
+  return <details className="playground-panel playground-operations">
+    <summary><CommandLineIcon /> Run an operation</summary>
+    <div>
+      {error && <p role="alert">{error}</p>}
+      <form onSubmit={run}>
+        <label className="sr-only" htmlFor="agent-operation">Operation</label>
+        <select id="agent-operation" className="form-control" value={tool} onChange={event => setTool(event.target.value)}>
+          {tools.map(item => <option key={item.id} value={item.id}>{item.description}</option>)}
+        </select>
+        <button className="btn btn-primary" disabled={busy || !tools.length}>{busy ? 'Running…' : 'Run'}</button>
+      </form>
+      {result && <section aria-label="Operation result"><p>{result.response}</p>
+        {result.trace && <ol>{result.trace.map(step => <li key={step}>{step}</li>)}</ol>}
+      </section>}
+    </div>
+  </details>;
+}
+
+export default function Playground() {
+  const user = useSelector(state => state.auth.user);
+  const admin = user?.role === 'ADMIN_HR';
+  const canRun = admin || user?.role === 'MANAGER';
+  const [view, setView] = useState('general');
+  const [search, setSearch] = useState('');
+  const [selectedTeam, setSelectedTeam] = useState(null);
+  const [selectedAgent, setSelectedAgent] = useState(null);
+  const [agents, setAgents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (view === 'logs') return;
+    let current = true;
+    let busy = false;
+    const load = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const items = await api.get('/ai/agent-activity/');
+        if (current) { setAgents(items); setError(''); }
+      } catch { if (current) setError('Could not load agent connections.'); }
+      finally { busy = false; if (current) setLoading(false); }
+    };
+    load();
+    const timer = setInterval(load, 2500);
+    return () => { current = false; clearInterval(timer); };
+  }, [view]);
 
   const byId = useMemo(() => new Map(agents.map(agent => [agent.id, agent])), [agents]);
   const teams = useMemo(() => {
@@ -132,98 +199,101 @@ export default function Playground() {
       if (!grouped.has(team)) grouped.set(team, []);
       grouped.get(team).push(agent);
     }
-    return grouped;
+    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [agents]);
+
   const query = search.trim().toLowerCase();
   const matches = agent => [agent.agent_name, agent.name, agent.employee_id, agent.department]
     .some(value => value?.toLowerCase().includes(query));
   const contactsFor = agent => agent.connections.map(id => byId.get(id)).filter(Boolean);
   const ownAgent = byId.get(user?.id);
   const detail = byId.get(selectedAgent);
-  const teamMembers = teams.get(selectedTeam) || [];
-  const visible = (view === 'own' ? [ownAgent].filter(Boolean) : view === 'teams' ? teamMembers : agents).filter(matches);
+  const teamMembers = teams.find(([name]) => name === selectedTeam)?.[1] || [];
+  const visible = (view === 'teams' ? teamMembers : agents).filter(matches);
+  const teamCards = teams.filter(([name, members]) => name.toLowerCase().includes(query) || members.some(matches));
+  const graph = view === 'own' ? (ownAgent ? [ownAgent, ...contactsFor(ownAgent)] : []) : visible;
+  const showTeams = view === 'teams' && !selectedTeam;
+  const totalConnections = agents.reduce((sum, agent) => sum + agent.connections.length, 0) / 2;
+  const liveConnections = agents.reduce((sum, agent) => sum + agent.connections.filter(id => agent.connection_kinds?.[id]?.includes('live')).length, 0) / 2;
 
-  const openView = name => {
+  function openView(name) {
     setView(name);
     setSearch('');
     setSelectedTeam(null);
     setSelectedAgent(name === 'own' ? user?.id : null);
-  };
+  }
 
   return <div className="playground-page">
-    <div className="page-header">
-      <h1 className="page-title">Agent playground</h1>
-      <div className="playground-tabs" aria-label="Playground view">
-        {Object.entries(views).map(([id, label]) => <button key={id} type="button" className="btn btn-secondary"
-          aria-pressed={view === id} onClick={() => openView(id)}>{label}</button>)}
-        {admin && <button type="button" className="btn btn-secondary" aria-pressed={view === 'logs'}
-          onClick={() => openView('logs')}>Logs</button>}
-      </div>
-    </div>
-    <div className="page-content">
-      {view === 'logs' && admin ? <AllAgentLogs /> : <>
-      <label htmlFor="playground-search" className="sr-only">Search agents or teams</label>
-      <input className="form-control playground-search" id="playground-search" type="search"
-        placeholder={view === 'teams' && !selectedTeam ? 'Search teams or agents' : 'Search agents'}
-        value={search} onChange={event => setSearch(event.target.value)} />
-      {activityError && <p role="alert">{activityError}</p>}
-      {loading && <p role="status">Loading agents…</p>}
-      {!loading && view === 'teams' && !selectedTeam && <section className="agent-directory" aria-label="Teams">
-        {[...teams].filter(([name, members]) => name.toLowerCase().includes(query) || members.some(matches))
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([name, members]) => {
-            const membersById = new Set(members.map(member => member.id));
-            const connections = members.flatMap(member => member.connections.filter(id => id > member.id && membersById.has(id))).length;
-            return <button className="agent-tile" type="button" key={name} onClick={() => { setSelectedTeam(name); setSearch(''); }}>
-              <h3>{name}</h3>
-              <p>{members.length} agents · {connections} team connections</p>
-              <small>{members.slice(0, 3).map(member => member.agent_name).join(', ')}{members.length > 3 && ` +${members.length - 3}`}</small>
+    <header className="page-header">
+      <div><h1 className="page-title">Agent playground</h1><p>Explore agents, connections, and workspace activity.</p></div>
+      <nav className="playground-tabs" aria-label="Playground view">
+        {[...views, ...(admin ? [['logs', 'Logs', CircleStackIcon]] : [])].map(([id, label, Icon]) =>
+          <button type="button" key={id} aria-pressed={view === id} onClick={() => openView(id)}><Icon />{label}</button>)}
+      </nav>
+    </header>
+    {view === 'logs' ? <AllAgentLogs /> : <>
+      {error && <p className="playground-empty" role="alert">{error}</p>}
+      {loading && <p className="playground-empty" role="status">Loading agents…</p>}
+      {!loading && <>
+        {view === 'general' && <dl className="playground-stats">
+          <div><dt>Workspace agents</dt><dd>{agents.length}</dd></div>
+          <div><dt>Visible connections</dt><dd>{totalConnections}</dd></div>
+          <div><dt>Live exchanges</dt><dd>{liveConnections}</dd></div>
+        </dl>}
+        {view === 'own' && ownAgent && <section className="playground-panel playground-own">
+          <AgentMark name={ownAgent.name} />
+          <div><h2>{ownAgent.agent_name}</h2><p>{ownAgent.name} · {ownAgent.employee_id || ownAgent.role}</p></div>
+          {ownAgent.activity && <dl>
+            <div><dt>Completed</dt><dd>{ownAgent.activity.completed}</dd></div>
+            <div><dt>Running</dt><dd>{ownAgent.activity.running}</dd></div>
+            <div><dt>Failed</dt><dd>{ownAgent.activity.failed}</dd></div>
+          </dl>}
+        </section>}
+        {view !== 'own' && <div className="playground-toolbar">
+          {view === 'teams' && selectedTeam && <button type="button" className="btn btn-secondary playground-action"
+            onClick={() => { setSelectedTeam(null); setSelectedAgent(null); setSearch(''); }}><ChevronLeftIcon /> All teams</button>}
+          <Search value={search} onChange={setSearch} placeholder={showTeams ? 'Search teams or agents' : 'Search agents'} />
+        </div>}
+        {showTeams ? <section className="playground-directory" aria-label="Teams">
+          {teamCards.map(([name, members]) => {
+            const ids = new Set(members.map(member => member.id));
+            const connections = members.reduce((sum, member) => sum + member.connections.filter(id => id > member.id && ids.has(id)).length, 0);
+            return <button type="button" className="playground-tile" key={name} onClick={() => { setSelectedTeam(name); setSearch(''); }}>
+              <span className="playground-tile-top"><span className="playground-avatar"><UsersIcon /></span>
+                <span className="playground-identity"><strong>{name}</strong><small>{members.length} agents</small></span><ChevronRightIcon /></span>
+              <span className="playground-tile-meta">{connections} team connections</span>
             </button>;
           })}
-        {![...teams].some(([name, members]) => name.toLowerCase().includes(query) || members.some(matches)) && <p>No teams match your search.</p>}
-      </section>}
-      {view === 'teams' && selectedTeam && <section className="agent-detail" aria-label="Team graph">
-        <div className="agent-detail-header">
-          <h2>{selectedTeam} connections</h2>
-          <button type="button" className="btn btn-secondary" onClick={() => { setSelectedTeam(null); setSelectedAgent(null); setSearch(''); }}>All teams</button>
-        </div>
-        <AgentConnections agents={teamMembers} onInspect={setSelectedAgent} />
-      </section>}
-      {!loading && view === 'general' && visible.length > 0 && <section className="agent-detail" aria-label="Workspace connection graph">
-        <h2>Workspace connections</h2>
-        <AgentConnections agents={visible} focusId={selectedAgent} onInspect={setSelectedAgent} overview />
-      </section>}
-      {!loading && (view !== 'teams' || selectedTeam) && <section className="agent-directory" aria-label="Workspace agents">
-        {visible.map(agent => <AgentTile agent={agent} contacts={contactsFor(agent)} key={agent.id}
-          selected={agent.id === selectedAgent} onSelect={() => setSelectedAgent(agent.id)} />)}
-        {!visible.length && <p>No agents match your search.</p>}
-      </section>}
-      {detail && <section className="agent-detail" aria-label={`${detail.agent_name} activity`}>
-        <div className="agent-detail-header">
-          <div><h2>{detail.agent_name}</h2><p>{[detail.name, detail.employee_id, detail.department].filter(Boolean).join(' · ')}</p></div>
-          <button type="button" className="btn btn-secondary" onClick={() => setSelectedAgent(null)}>Close details</button>
-        </div>
-        {view === 'own' && <AgentConnections agents={[detail, ...contactsFor(detail)]} focusId={detail.id} onInspect={setSelectedAgent} />}
-        <h3>Activity log</h3>
-        <AgentLogs agentId={detail.id} />
-      </section>}
-      {canRun && view === 'general' && <section className="agent-operations" aria-label="Run an operation">
-        {error && <p role="alert">{error}</p>}
-        <form onSubmit={run}>
-          <label className="form-label" htmlFor="agent-operation">Operation</label>
-          <select id="agent-operation" className="form-control" value={tool} onChange={event => setTool(event.target.value)}>
-            {tools.map(item => <option key={item.id} value={item.id}>{item.description}</option>)}
-          </select>
-          <button className="btn btn-primary mt-4" disabled={busy || !tools.length}>{busy ? 'Running…' : 'Run operation'}</button>
-        </form>
-        {result && <section className="mt-6">
-          <h2 className="font-semibold">Execution steps</h2>
-          <ol>{result.trace?.map(step => <li key={step}>{step}</li>)}</ol>
-          <h2 className="font-semibold mt-4">Result</h2>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{result.response}</p>
-        </section>}
-      </section>}
+          {!teamCards.length && <p className="playground-empty">No teams match your search.</p>}
+        </section> : <>
+          <div className={`playground-inspection${detail ? ' has-detail' : ''}`}>
+            <section className="playground-panel playground-network">
+              <header className="playground-panel-header">
+                <div><h2>{view === 'own' ? 'Your agent network' : selectedTeam || 'Workspace connections'}</h2>
+                  <p>{graph.length} agents in view</p></div>
+              </header>
+              <AgentConnections agents={graph} focusId={view === 'own' ? ownAgent?.id : detail?.id}
+                onInspect={setSelectedAgent} overview={view === 'general'} />
+            </section>
+            {detail && <section className="playground-panel playground-inspector" aria-label={`${detail.agent_name} activity`}>
+              <header className="playground-panel-header">
+                <div><h2>{detail.agent_name}</h2><p>{detail.name} · {detail.department || detail.role}</p></div>
+                <button type="button" className="playground-close" aria-label="Close agent activity" onClick={() => setSelectedAgent(null)}><XMarkIcon /></button>
+              </header>
+              <AgentLogs agentId={detail.id} />
+            </section>}
+          </div>
+          {view !== 'own' && <section aria-label="Agent directory">
+            <h2 className="playground-directory-heading">{selectedTeam ? 'Team agents' : 'Agent directory'}</h2>
+            <div className="playground-directory">
+              {visible.map(agent => <AgentTile key={agent.id} agent={agent} contacts={contactsFor(agent)}
+                selected={selectedAgent === agent.id} onSelect={() => setSelectedAgent(agent.id)} />)}
+              {!visible.length && <p className="playground-empty">No agents match your search.</p>}
+            </div>
+          </section>}
+        </>}
+        {canRun && view === 'general' && <OperationPanel />}
       </>}
-    </div>
+    </>}
   </div>;
 }
