@@ -13,6 +13,7 @@ from .ai_service import AIService, AssistantConfigurationError
 from .models import AgentActivity, MessageThread, ThreadMessage
 from .network import directory, person_card, search_directory, track_activity
 from .views import AssistantRateThrottle
+from .streaming import stream_response
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,15 @@ def thread_messages(request, pk):
     recipient = thread.partner if thread.owner_id == request.user.pk else thread.owner
     if not directory().filter(pk=recipient.pk).exists():
         return Response({'detail': 'This contact is unavailable.'}, status=409)
+    def save(reply, _stages=None):
+        with transaction.atomic():
+            sent = [ThreadMessage.objects.create(thread=thread, sender=request.user, text=text)]
+            if reply is not None:
+                sent.append(ThreadMessage.objects.create(thread=thread, sender=thread.partner,
+                                                         text=reply['response'], is_agent=True))
+            thread.save(update_fields=['updated_at'])
+        return [message_card(message) for message in sent]
+
     reply = None
     if thread.kind == MessageThread.Kind.AGENTS:
         recent = list(thread.messages.order_by('-pk')[:20])
@@ -102,6 +112,8 @@ def thread_messages(request, pk):
             {'user': question.text, 'assistant': answer.text}
             for question, answer in zip(reversed(recent[1::2]), reversed(recent[::2]))
         ]
+        if request.data.get('stream') is True:
+            return stream_response(text, request.user, history, save, target=thread.partner)
         try:
             with track_activity(thread.partner, 'Agent conversation', requester=request.user):
                 reply = AIService().generate_reply(text, request.user, history, target=thread.partner)
@@ -111,13 +123,7 @@ def thread_messages(request, pk):
             logger.warning('Agent conversation failed')
             return Response({'detail': 'The agent could not reply. Try again.'}, status=502)
 
-    with transaction.atomic():
-        sent = [ThreadMessage.objects.create(thread=thread, sender=request.user, text=text)]
-        if reply is not None:
-            sent.append(ThreadMessage.objects.create(thread=thread, sender=thread.partner,
-                                                     text=reply['response'], is_agent=True))
-        thread.save(update_fields=['updated_at'])
-    return Response([message_card(message) for message in sent], status=201)
+    return Response(save(reply), status=201)
 
 
 def monitor_scope(user):
@@ -136,7 +142,7 @@ def agent_network_threads(user):
         partner__in=directory(),
     ).filter(
         Q(owner__in=monitored) | Q(partner__in=monitored),
-        Exists(ThreadMessage.objects.filter(thread_id=OuterRef('pk'))),
+        Exists(ThreadMessage.objects.filter(thread_id=OuterRef('pk'), is_agent=False)),
     )
 
 
@@ -155,14 +161,31 @@ def agent_activity(request):
     )
     monitors = set(directory().filter(monitor_scope(request.user)).values_list('pk', flat=True))
     connections = {}
+    kinds = {}
+
+    def connect(first, second, kind):
+        if first == second:
+            return
+        for source, target in ((first, second), (second, first)):
+            connections.setdefault(source, set()).add(target)
+            kinds.setdefault(source, {}).setdefault(target, set()).add(kind)
+
     for first, second in agent_network_threads(request.user).values_list('owner_id', 'partner_id'):
-        if first != second:
-            connections.setdefault(first, set()).add(second)
-            connections.setdefault(second, set()).add(first)
+        connect(first, second, 'chat')
+    exchanges = AgentActivity.objects.filter(
+        Q(agent_id__in=monitors) | Q(requester_id__in=monitors),
+        requester__isnull=False,
+    )
+    consultations = exchanges.filter(operation='Agent consultation', status='completed')
+    active = exchanges.filter(status='running', started_at__gte=cutoff)
+    for queryset, kind in ((consultations, 'consultation'), (active, 'live')):
+        for first, second in queryset.values_list('requester_id', 'agent_id').distinct():
+            connect(first, second, kind)
     cards = []
     for agent in agents.order_by('first_name', 'last_name', 'pk'):
         card = person_card(agent)
         card['connections'] = sorted(connections.get(agent.pk, ()))
+        card['connection_kinds'] = {key: sorted(value) for key, value in kinds.get(agent.pk, {}).items()}
         if agent.pk in monitors:
             card['activity'] = {
                 'completed': agent.completed, 'failed': agent.failed, 'running': agent.running,
@@ -182,11 +205,19 @@ def agent_logs(request, pk):
         visibility = Q(agent_id=pk, requester=request.user) | Q(agent=request.user, requester_id=pk)
     else:
         visibility = Q(agent_id=pk) | Q(requester_id=pk)
-    rows = AgentActivity.objects.filter(visibility).select_related(
+    rows = activity_rows().filter(visibility).order_by('-started_at', '-pk')[:75]
+    return Response([activity_card(row) for row in rows])
+
+
+def activity_rows():
+    return AgentActivity.objects.select_related(
         'agent__employee__department', 'agent__agent_settings',
         'requester__employee__department', 'requester__agent_settings',
-    ).order_by('-started_at', '-pk')[:75]
-    return Response([{
+    )
+
+
+def activity_card(row):
+    return {
         'id': row.pk,
         'operation': row.operation,
         'status': row.status,
@@ -195,4 +226,22 @@ def agent_logs(request, pk):
         'finished_at': row.finished_at,
         'agent': person_card(row.agent),
         'requester': person_card(row.requester) if row.requester_id else None,
-    } for row in rows])
+    }
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def all_agent_logs(request):
+    if request.user.role != 'ADMIN_HR':
+        return Response({'detail': 'Admin access required.'}, status=403)
+    before = request.query_params.get('before')
+    rows = activity_rows().order_by('-pk')
+    if before:
+        if not before.isascii() or not before.isdecimal() or len(before) > 18:
+            return Response({'detail': 'Invalid log cursor.'}, status=400)
+        rows = rows.filter(pk__lt=int(before))
+    page = list(rows[:76])
+    return Response({
+        'logs': [activity_card(row) for row in page[:75]],
+        'next': page[74].pk if len(page) > 75 else None,
+    })

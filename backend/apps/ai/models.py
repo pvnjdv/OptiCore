@@ -22,6 +22,7 @@ class ChatMessage(models.Model):
     timestamp = models.DateTimeField(auto_now_add=True)
     is_ai_response = models.BooleanField(default=True)
     sources = models.JSONField(default=list, blank=True)
+    stages = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['-timestamp']

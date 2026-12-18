@@ -62,3 +62,6 @@
 .assist-row-options button { padding: .5rem .7rem; border: 0; background: transparent; color: var(--theme-text); text-align: left; font-size: .8rem; }
 .assist-error { color: #b42318; margin: 0 0 .5rem; font-size: .85rem; }
 @media (max-width: 480px) { .assist-action { padding: .5rem; } .assist-action span { display: none; } }
+.assist-stages { display: flex; gap: .35rem; flex-wrap: wrap; margin: .55rem 0 0; }
+.assist-stages li { list-style: none; padding: .2rem .55rem; border-radius: 999px; border: 1px solid var(--theme-border); color: var(--theme-muted); font-size: .75rem; }
+.assist-stages li.active { border-color: var(--theme-primary); color: var(--theme-text); }

@@ -28,21 +28,25 @@ function AgentLogs({ agentId }) {
       if (current) setState({ id: agentId, logs: [], error: true });
     });
     load();
-    const timer = window.setInterval(load, 5000);
+    const timer = window.setInterval(load, 2500);
     return () => { current = false; window.clearInterval(timer); };
   }, [agentId]);
 
   if (state.id !== agentId) return <p role="status">Loading agent logs…</p>;
   if (state.error) return <p role="alert">Could not load agent logs.</p>;
   if (!state.logs.length) return <p>No activity is recorded for this agent within your access.</p>;
+  return <ActivityTable logs={state.logs} />;
+}
+
+function ActivityTable({ logs }) {
   return <div className="agent-log-scroll">
     <table className="agent-log">
       <caption className="sr-only">Recent agent activity</caption>
       <thead><tr><th>Started</th><th>Operation</th><th>From</th><th>To</th><th>Status</th></tr></thead>
-      <tbody>{state.logs.map(log => <tr key={log.id}>
+      <tbody>{logs.map(log => <tr key={log.id}>
         <td>{new Date(log.started_at).toLocaleString()}</td>
         <td>{log.operation}{log.topic && <small> · {log.topic}</small>}</td>
-        <td>{log.requester?.agent_name || '—'}</td>
+        <td>{log.requester ? (log.operation === 'Agent consultation' ? log.requester.agent_name : log.requester.name) : '—'}</td>
         <td>{log.agent.agent_name}</td>
         <td>{log.status}</td>
       </tr>)}</tbody>
@@ -50,9 +54,37 @@ function AgentLogs({ agentId }) {
   </div>;
 }
 
+function AllAgentLogs() {
+  const [pages, setPages] = useState({ logs: [], next: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  async function load(before) {
+    setLoading(true);
+    setError('');
+    try {
+      const page = await api.get('/ai/agent-activity/logs/', { params: { before } });
+      setPages(current => ({ logs: before ? [...current.logs, ...page.logs] : page.logs, next: page.next }));
+    } catch { setError('Could not load activity logs.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  return <section className="agent-detail" aria-label="All agent activity">
+    <div className="agent-detail-header">
+      <h2>All agent activity</h2>
+      <button className="btn btn-secondary" disabled={loading} onClick={() => load()}>Refresh</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {pages.logs.length > 0 && <ActivityTable logs={pages.logs} />}
+    {loading && <p role="status">Loading logs…</p>}
+    {!loading && !error && !pages.logs.length && <p>No activity recorded yet.</p>}
+    {pages.next && <button className="btn btn-secondary mt-4" disabled={loading} onClick={() => load(pages.next)}>Load older logs</button>}
+  </section>;
+}
+
 export default function Playground() {
   const user = useSelector(state => state.auth.user);
   const canRun = ['ADMIN_HR', 'MANAGER'].includes(user?.role);
+  const admin = user?.role === 'ADMIN_HR';
   const [view, setView] = useState('general');
   const [search, setSearch] = useState('');
   const [selectedTeam, setSelectedTeam] = useState(null);
@@ -74,7 +106,7 @@ export default function Playground() {
       if (current) setActivityError('Could not load agent activity.');
     }).finally(() => { if (current) setLoading(false); });
     load();
-    const timer = window.setInterval(load, 5000);
+    const timer = window.setInterval(load, 2500);
     return () => { current = false; window.clearInterval(timer); };
   }, []);
 
@@ -124,9 +156,12 @@ export default function Playground() {
       <div className="playground-tabs" aria-label="Playground view">
         {Object.entries(views).map(([id, label]) => <button key={id} type="button" className="btn btn-secondary"
           aria-pressed={view === id} onClick={() => openView(id)}>{label}</button>)}
+        {admin && <button type="button" className="btn btn-secondary" aria-pressed={view === 'logs'}
+          onClick={() => openView('logs')}>Logs</button>}
       </div>
     </div>
     <div className="page-content">
+      {view === 'logs' && admin ? <AllAgentLogs /> : <>
       <label htmlFor="playground-search" className="sr-only">Search agents or teams</label>
       <input className="form-control playground-search" id="playground-search" type="search"
         placeholder={view === 'teams' && !selectedTeam ? 'Search teams or agents' : 'Search agents'}
@@ -154,6 +189,10 @@ export default function Playground() {
         </div>
         <AgentConnections agents={teamMembers} onInspect={setSelectedAgent} />
       </section>}
+      {!loading && view === 'general' && visible.length > 0 && <section className="agent-detail" aria-label="Workspace connection graph">
+        <h2>Workspace connections</h2>
+        <AgentConnections agents={visible} focusId={selectedAgent} onInspect={setSelectedAgent} overview />
+      </section>}
       {!loading && (view !== 'teams' || selectedTeam) && <section className="agent-directory" aria-label="Workspace agents">
         {visible.map(agent => <AgentTile agent={agent} contacts={contactsFor(agent)} key={agent.id}
           selected={agent.id === selectedAgent} onSelect={() => setSelectedAgent(agent.id)} />)}
@@ -164,7 +203,7 @@ export default function Playground() {
           <div><h2>{detail.agent_name}</h2><p>{[detail.name, detail.employee_id, detail.department].filter(Boolean).join(' · ')}</p></div>
           <button type="button" className="btn btn-secondary" onClick={() => setSelectedAgent(null)}>Close details</button>
         </div>
-        {view !== 'teams' && <AgentConnections agents={[detail, ...contactsFor(detail)]} focusId={detail.id} onInspect={setSelectedAgent} />}
+        {view === 'own' && <AgentConnections agents={[detail, ...contactsFor(detail)]} focusId={detail.id} onInspect={setSelectedAgent} />}
         <h3>Activity log</h3>
         <AgentLogs agentId={detail.id} />
       </section>}
@@ -184,6 +223,7 @@ export default function Playground() {
           <p style={{ whiteSpace: 'pre-wrap' }}>{result.response}</p>
         </section>}
       </section>}
+      </>}
     </div>
   </div>;
 }

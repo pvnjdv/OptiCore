@@ -17,3 +17,14 @@
 .agent-log :is(th, td) { padding: .55rem; border-bottom: 1px solid var(--theme-border); }
 .agent-log th { background: var(--theme-background); }
 .agent-operations { margin-top: 1.5rem; }
+.agent-graph-scroll.overview { max-height: min(72vh, 850px); }
+.agent-graph-scroll.overview .agent-graph-node { width: 88px; }
+.agent-graph-legend { display: flex; flex-wrap: wrap; gap: .6rem 1.1rem; padding: .45rem 0; font-size: .8rem; }
+.agent-graph-legend li { display: flex; align-items: center; gap: .4rem; }
+.agent-graph-key { width: 24px; display: inline-block; }
+.agent-graph-key, .agent-graph-edge { height: 0; border-top: 1px solid var(--theme-muted); background: none; opacity: .62; }
+.agent-graph-key.consultation, .agent-graph-edge.consultation { border-top: 2px dashed var(--theme-primary); opacity: .82; }
+.agent-graph-key.live, .agent-graph-edge.live { border-top: 3px solid var(--theme-primary); opacity: 1; }
+.agent-graph-edge.live { animation: agent-live-pulse 1.1s ease-in-out infinite alternate; }
+@keyframes agent-live-pulse { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .agent-graph-edge.live { animation: none; } }

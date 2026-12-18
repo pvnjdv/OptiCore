@@ -5,6 +5,8 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import api from '../../services/api';
 import ChatComposer from './ChatComposer';
+import ResponseStages from './ResponseStages';
+import { chatStream } from '../../services/chatStream';
 import './Messages.css';
 
 const threadUrl = '/ai/message-threads/';
@@ -25,6 +27,11 @@ export default function Messages() {
   const [older, setOlder] = useState(false);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState('');
+  const [streamText, setStreamText] = useState('');
+  const [stages, setStages] = useState([]);
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
   const [error, setError] = useState('');
   const log = useRef(null);
   const active = threads.find(thread => thread.id === activeId && thread.kind === kind);
@@ -77,6 +84,10 @@ export default function Messages() {
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [newest, activeId]);
+  useEffect(() => {
+    const area = log.current;
+    if (area && area.scrollHeight - area.scrollTop - area.clientHeight < 160) area.scrollTop = area.scrollHeight;
+  }, [streamText, pending]);
 
   const changeMode = () => {
     setSearch('');
@@ -100,19 +111,34 @@ export default function Messages() {
   const send = async event => {
     event.preventDefault();
     if (!draft.trim() || !active || busy) return;
+    const text = draft.trim();
+    const controller = new AbortController();
+    request.current = controller;
     setBusy(true);
     setError('');
+    setDraft('');
+    setPending(kind === 'agents' ? text : '');
+    setStreamText('');
+    setStages([]);
     try {
-      const sent = await api.post(`${threadUrl}${activeId}/`, { text: draft }, { timeout: 60000 });
+      const path = `${threadUrl}${activeId}/`;
+      const sent = kind === 'agents'
+        ? await chatStream(path, { text }, item => {
+          if (item.type === 'stage') setStages(steps => [...steps, item.label]);
+          if (item.type === 'delta') setStreamText(value => value + item.text);
+        }, controller.signal)
+        : await api.post(path, { text }, { signal: controller.signal });
       refreshVersion.current += 1;
       setMessages(items => {
         const merged = new Map([...items, ...sent].map(item => [item.id, item]));
         return [...merged.values()].sort((a, b) => a.id - b.id);
       });
-      setDraft('');
     } catch (failure) {
-      setError(failure.response?.data?.detail || 'Could not send the message.');
-    } finally { setBusy(false); }
+      if (!controller.signal.aborted) {
+        setDraft(current => current || text);
+        setError(failure.response?.data?.detail || failure.message || 'Could not send the message.');
+      }
+    } finally { request.current = null; setPending(''); setBusy(false); }
   };
 
   const loadOlder = async () => {
@@ -179,10 +205,19 @@ export default function Messages() {
                 : <p>{message.text}</p>}
             </article>;
           })}
-          {busy && kind === 'agents' && <p role="status">Waiting for the agent…</p>}
+          {pending && <>
+            <article className="message-bubble mine"><small>You</small><p>{pending}</p></article>
+            <article className="message-bubble">
+              <small>{active.partner.agent_name}</small>
+              <ResponseStages stages={stages.length ? stages : ['Preparing request']} active />
+              {streamText && <div className="assist-response"><Markdown remarkPlugins={[remarkGfm]} skipHtml>{streamText}</Markdown></div>}
+            </article>
+          </>}
         </div>
-        <ChatComposer className="message-compose" value={draft} onChange={setDraft}
-          onSubmit={send} disabled={busy} />
+        <div className="assist-compose-wrap">
+          <ChatComposer value={draft} onChange={setDraft} onSubmit={send} disabled={busy}
+            placeholder={`Message ${nameFor(active.partner, kind)}…`} />
+        </div>
       </div> : <div className="message-empty">Select a conversation or search to start one.</div>}
     </div>
   </section>;

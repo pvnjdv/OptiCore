@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 import logging
 from .models import Conversation
 from .network import track_activity
+from .streaming import stream_response
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ def conversation_data(item):
 
 
 def message_data(item):
-    return {'id': item.id, 'message': item.message, 'response': item.response, 'sources': item.sources, 'timestamp': item.timestamp}
+    return {'id': item.id, 'message': item.message, 'response': item.response, 'sources': item.sources, 'stages': item.stages, 'timestamp': item.timestamp}
 
 
 @api_view(['GET', 'POST'])
@@ -79,6 +80,17 @@ def chat_with_ai(request):
     conversation = get_object_or_404(Conversation, pk=conversation_id, user=request.user)
     previous = list(conversation.messages.order_by('-timestamp', '-id')[:10])
     history = [{'user': m.message, 'assistant': m.response} for m in reversed(previous)]
+    def save(result, stages):
+        saved = ChatMessage.objects.create(user=request.user, conversation=conversation, message=message.strip(),
+                                           response=result['response'], sources=result['sources'], stages=stages)
+        if conversation.title == 'New chat' and not previous:
+            conversation.title = message.strip()[:120]
+        conversation.save(update_fields=['title', 'updated_at'])
+        return {**result, **message_data(saved), 'conversation': conversation_data(conversation)}
+
+    if request.data.get('stream') is True:
+        return stream_response(message.strip(), request.user, history, save)
+
     try:
         with track_activity(request.user, 'Personal assistant'):
             result = AIService().generate_reply(message.strip(), request.user, history)
@@ -87,18 +99,14 @@ def chat_with_ai(request):
     except Exception:
         logger.warning('Gemini request failed')
         return Response({'detail': 'The assistant is temporarily unavailable. Please try again.'}, status=502)
-    saved = ChatMessage.objects.create(user=request.user, conversation=conversation, message=message.strip(), response=result['response'], sources=result['sources'])
-    if conversation.title == 'New chat' and not previous:
-        conversation.title = message.strip()[:120]
-    conversation.save(update_fields=['title', 'updated_at'])
-    return Response({**result, **message_data(saved), 'conversation': conversation_data(conversation)})
+    return Response(save(result, []))
 
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_chat_history(request):
     messages = ChatMessage.objects.filter(user=request.user).order_by('-timestamp', '-id')[:50]
-    return Response([{'id': item.id, 'message': item.message, 'response': item.response, 'sources': item.sources, 'timestamp': item.timestamp} for item in reversed(list(messages))])
+    return Response([{'id': item.id, 'message': item.message, 'response': item.response, 'sources': item.sources, 'stages': item.stages, 'timestamp': item.timestamp} for item in reversed(list(messages))])
 
 
 @api_view(['DELETE'])

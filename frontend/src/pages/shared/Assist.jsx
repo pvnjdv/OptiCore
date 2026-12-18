@@ -5,31 +5,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ChatBubbleLeftRightIcon, ClockIcon, EllipsisHorizontalIcon, PlusIcon } from '@heroicons/react/24/outline';
 import api from '../../services/api';
 import ChatComposer from './ChatComposer';
+import ResponseStages from './ResponseStages';
+import { chatStream } from '../../services/chatStream';
 import './Assist.css';
 
-function AssistantResponse({ text, animate, onProgress }) {
-  const [visible, setVisible] = useState(() => animate ? 0 : text.length);
-  useEffect(() => {
-    if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setVisible(text.length);
-      return undefined;
-    }
-    let position = 0;
-    const timer = window.setInterval(() => {
-      position = Math.min(text.length, position + 4);
-      setVisible(position);
-      onProgress();
-      if (position === text.length) window.clearInterval(timer);
-    }, 20);
-    return () => window.clearInterval(timer);
-  }, [text, animate, onProgress]);
-  return (
-    <div className="assist-response">
-      <div aria-hidden={visible < text.length || undefined}>
-        <Markdown remarkPlugins={[remarkGfm]} skipHtml>{text.slice(0, visible)}</Markdown>
-      </div>
-    </div>
-  );
+function AssistantResponse({ text }) {
+  return <div className="assist-response">
+    <Markdown remarkPlugins={[remarkGfm]} skipHtml>{text}</Markdown>
+  </div>;
 }
 
 export default function Assist() {
@@ -59,6 +42,10 @@ export default function Assist() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [rowMenu, setRowMenu] = useState(null);
   const [pending, setPending] = useState('');
+  const [streamText, setStreamText] = useState('');
+  const [stages, setStages] = useState([]);
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
   const conversation = useRef(null);
   const input = useRef(null);
   const historyMenu = useRef(null);
@@ -66,6 +53,7 @@ export default function Assist() {
     const area = conversation.current;
     if (area && area.scrollHeight - area.scrollTop - area.clientHeight < 160) area.scrollTop = area.scrollHeight;
   }, []);
+  useEffect(followResponse, [streamText, stages, followResponse]);
 
   useEffect(() => { if (conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight; }, [messages, busy]);
   useEffect(() => {
@@ -128,18 +116,26 @@ export default function Assist() {
     const message = query.trim();
     if (!message || busy || loading) return;
     setBusy(true); setPending(message); setQuery(''); setError('');
+    setStreamText(''); setStages([]);
+    const controller = new AbortController();
+    request.current = controller;
     try {
       let id = activeId;
       if (!id) {
         const chat = await api.post('/ai/conversations/', { title: message.replace(/\s+/g, ' ').slice(0, 120) });
         id = chat.id; setActiveId(id); setChats(current => [chat, ...current]);
       }
-      const result = await api.post('/ai/chat/', { message, conversation_id: id }, { timeout: 60000 });
-      setMessages(current => [...current, { ...result, animate: true }]);
+      const result = await chatStream('/ai/chat/', { message, conversation_id: id }, item => {
+        if (item.type === 'delta') setStreamText(text => text + item.text);
+        if (item.type === 'stage') setStages(steps => [...steps, item.label]);
+      }, controller.signal);
+      setMessages(current => [...current, result]);
       setChats(current => [result.conversation, ...current.filter(chat => chat.id !== id)]);
     } catch (err) {
-      setQuery(message); setError(err.response?.data?.detail || 'Could not get a response. Your message is ready to retry.');
-    } finally { setBusy(false); setPending(''); input.current?.focus(); }
+      if (!controller.signal.aborted) {
+        setQuery(message); setError(err.message || 'Could not get a response. Your message is ready to retry.');
+      }
+    } finally { request.current = null; setBusy(false); setPending(''); input.current?.focus(); }
   };
   const rename = async chat => {
     setRowMenu(null);
@@ -184,7 +180,25 @@ export default function Assist() {
     </header>
     <div className="assist-conversation" ref={conversation} role="log" aria-live="polite">
       {!messages.length && !busy && !loading && <div className="assist-welcome"><ChatBubbleLeftRightIcon /><h2>How can I help?</h2><p>Ask a question or explore your workspace.</p><div className="assist-suggestions">{suggestions.map(text => <button type="button" key={text} onClick={() => { setQuery(text); input.current?.focus(); }}>{text}</button>)}</div></div>}
-      <div className="assist-messages">{messages.map(m => <React.Fragment key={m.id}><div className="assist-message-user"><div>{m.message}</div></div><article className="assist-message-agent"><strong>{agent?.name || 'OptiCore Assist'}</strong><AssistantResponse text={m.response} animate={m.animate} onProgress={followResponse} /><div className="assist-sources">{m.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div></article></React.Fragment>)}{busy && <><div className="assist-message-user"><div>{pending}</div></div><p className="assist-thinking" role="status">Thinking…</p></>}</div>
+      <div className="assist-messages">
+        {messages.map(message => <React.Fragment key={message.id}>
+          <div className="assist-message-user"><div>{message.message}</div></div>
+          <article className="assist-message-agent">
+            <strong>{agent?.name || 'OptiCore Assist'}</strong>
+            <ResponseStages stages={message.stages} />
+            <AssistantResponse text={message.response} />
+            <div className="assist-sources">{message.sources?.map(source => <Link key={source.url} to={source.url}>{source.label}</Link>)}</div>
+          </article>
+        </React.Fragment>)}
+        {busy && <>
+          <div className="assist-message-user"><div>{pending}</div></div>
+          <article className="assist-message-agent">
+            <strong>{agent?.name || 'OptiCore Assist'}</strong>
+            <ResponseStages stages={stages.length ? stages : ['Preparing request']} active />
+            {streamText && <AssistantResponse text={streamText} />}
+          </article>
+        </>}
+      </div>
     </div>
     <div className="assist-compose-wrap">
       {error && <p className="assist-error" role="alert">{error}</p>}

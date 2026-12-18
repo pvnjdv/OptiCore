@@ -21,7 +21,6 @@
 .message-bubble { width: fit-content; max-width: 88%; margin-bottom: .7rem; padding: .65rem .8rem; border: 1px solid var(--theme-border); border-radius: 12px; overflow-wrap: anywhere; }
 .message-bubble.mine { margin-left: auto; background: var(--theme-background); }
 .message-bubble > p { white-space: pre-wrap; margin-top: .25rem; }
-.message-compose { padding: .6rem; margin: .75rem; }
 .message-empty { margin: auto; padding: 1rem; text-align: center; }
 .message-error { margin-bottom: .5rem; color: #b42318; }
 .agent-directory { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin: 1rem 0 1.5rem; }

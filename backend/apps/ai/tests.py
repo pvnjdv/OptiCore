@@ -213,3 +213,53 @@ class AssistantTests(TestCase):
             records = self.client.get(url).data
             counts = {item['label']: item['value'] for item in records}
             self.assertEqual(counts['Completed tasks'], expected)
+
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
+    @patch('google.genai.Client')
+    def test_assistant_stream_reports_real_tool_steps_and_saves_reply(self, provider):
+        import json
+        from google.genai import types
+
+        def chunk(part, finish=None):
+            return types.GenerateContentResponse(candidates=[
+                types.Candidate(content=types.Content(role='model', parts=[part]), finish_reason=finish)
+            ])
+
+        function = types.Part.from_function_call(
+            name='ask_coworker_agent', args={'agent_id': self.worker.user_id, 'topic': 'tasks'},
+        )
+        provider.return_value.models.generate_content_stream.side_effect = [
+            iter([chunk(function, 'STOP')]),
+            iter([chunk(types.Part(text='Hidden text', thought=True)), chunk(types.Part(text='Visible ')),
+                  chunk(types.Part(text='work'), 'STOP')]),
+        ]
+        self.client.force_authenticate(self.manager.user)
+        chat = self.client.post('/api/v1/ai/conversations/').data
+        reply = self.client.post('/api/v1/ai/chat/', {
+            'conversation_id': chat['id'], 'message': 'Ask E1 Agent about tasks', 'stream': True,
+        }, format='json')
+        events = [json.loads(line) for line in reply.streaming_content]
+        self.assertEqual([event['label'] for event in events if event['type'] == 'stage'],
+                         ['Thinking', 'Consulting another agent', 'Responding'])
+        self.assertEqual([event['text'] for event in events if event['type'] == 'delta'], ['Visible ', 'work'])
+        self.assertEqual(events[-1]['type'], 'done')
+        self.assertEqual(ChatMessage.objects.get(conversation_id=chat['id']).response, 'Visible work')
+
+    def test_agent_thread_stream_and_admin_log_access(self):
+        import json
+
+        self.client.force_authenticate(self.manager.user)
+        thread = self.client.post('/api/v1/ai/message-threads/', {
+            'kind': 'agents', 'partner_id': self.worker.user_id,
+        }, format='json').data
+        reply = self.client.post(f"/api/v1/ai/message-threads/{thread['id']}/", {
+            'text': 'Whose agent are you?', 'stream': True,
+        }, format='json')
+        events = [json.loads(line) for line in reply.streaming_content]
+        self.assertEqual(events[-1]['type'], 'done')
+        self.assertIn('E1', events[-1]['result'][1]['text'])
+
+        url = '/api/v1/ai/agent-activity/logs/'
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(url).data['logs'][0]['operation'], 'Agent conversation')

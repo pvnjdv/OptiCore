@@ -47,6 +47,9 @@ def track_activity(agent, operation, requester=None, topic=''):
     )
     try:
         yield
+    except GeneratorExit:
+        activity.status = 'cancelled'
+        raise
     except Exception:
         activity.status = 'failed'
         raise
